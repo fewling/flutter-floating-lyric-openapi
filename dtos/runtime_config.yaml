@@ -1,0 +1,37 @@
+RuntimeConfigResponseDTO:
+  type: object
+  description: Revisioned non-secret configuration, preserving existing feature and update DTOs. The update configuration is absent when none exists; present values retain minimumVersionAndroid.
+  required:
+    - schemaVersion
+    - revision
+    - featureFlag
+  properties:
+    schemaVersion:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 1
+      description: Configuration wire-schema version. Currently 1.
+    revision:
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+      description: Immutable configuration revision; local-synthetic-v1 denotes the local fixture.
+    featureFlag:
+      $ref: "./feature_flag.yaml#/FeatureFlag"
+    forceUpdateConfig:
+      $ref: "./force_update_config.yaml#/ForceUpdateConfig"
+
+RuntimeConfigErrorDTO:
+  type: object
+  required:
+    - code
+    - message
+  properties:
+    code:
+      type: string
+      enum: [POLICY_UNAVAILABLE]
+    message:
+      type: string
+      description: Safe public explanation, without credentials, paths or internal exception details.

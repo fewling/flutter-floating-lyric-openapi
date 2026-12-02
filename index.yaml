@@ -1,13 +1,40 @@
 openapi: 3.1.0
 info:
   title: Floating Lyric API
-  description: API specifications for the Floating Lyric Cloud Functions.
+  description: Application-owned Floating Lyric API and existing Firebase DTO contracts.
   version: 1.0.0
 
-paths: {}
+paths:
+  /v1/config:
+    get:
+      operationId: getRuntimeConfig
+      tags: [RuntimeConfig]
+      summary: Read the current non-secret application configuration
+      description: |
+        Returns the revisioned feature/update configuration. This public read does
+        not authorize paid work. Local rehearsal responses are explicitly synthetic.
+        Unavailable configuration is an error, never a fabricated successful default.
+      security: []
+      responses:
+        "200":
+          description: Current configuration revision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuntimeConfigResponseDTO"
+        "503":
+          description: Authoritative configuration is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuntimeConfigErrorDTO"
 
 components:
   schemas:
+    RuntimeConfigResponseDTO:
+      $ref: "./dtos/runtime_config.yaml#/RuntimeConfigResponseDTO"
+    RuntimeConfigErrorDTO:
+      $ref: "./dtos/runtime_config.yaml#/RuntimeConfigErrorDTO"
     TranslateRequestDTO:
       $ref: "./dtos/translate.yaml#/TranslateRequestDTO"
     TranslateResponseDTO:

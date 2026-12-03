@@ -2,9 +2,99 @@ openapi: 3.1.0
 info:
   title: Floating Lyric API
   description: Application-owned Floating Lyric API and existing Firebase DTO contracts.
-  version: 1.0.0
+  version: 1.1.0
 
 paths:
+  /v1/supporters:
+    get:
+      operationId: getSupporters
+      tags: [Supporters]
+      summary: Read public supporter recognition
+      description: |
+        Public recognition only: no login, bearer token, API key, application UUID
+        or paid admission. Both platforms share one complete public catalog.
+        Afdian records precede Ko-fi; Afdian sorts by rank descending then
+        supporterSince descending, Ko-fi by supportedAt descending, and exact
+        provider recognition keys sort ascending only to break ties. Do not trim,
+        case-fold or normalize keys. Anonymity and lapsed Afdian records remain.
+        The revision is lowercase SHA256 of the canonically ordered complete
+        public catalog, not the selected page. Read all pages of that same revision
+        before replacing last-good data; any invalid/stale/mismatched cursor fails
+        the read rather than producing a partial or mixed success. Invalid known
+        records and unavailable authority return 503, never a fabricated empty list.
+        Successful empty catalogs return 200. Strong ETags identify exact selected
+        page bytes including cursor; normal weak If-None-Match comparison applies.
+        A 304 is bodyless and usable only with this request's validated online page.
+        Unavailable current authority is 503 even with a previously matching tag.
+      security: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Maximum items per page; must match the limit bound into a cursor.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          required: false
+          description: |
+            Opaque bounded continuation token, bound to the complete catalog
+            revision, limit and next offset. Never interpret it as identity or
+            authorization. Invalid, stale or mismatched tokens return 400.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 4096
+        - name: If-None-Match
+          in: header
+          required: false
+          description: |
+            HTTP conditional GET entity-tag(s), or *, using weak comparison.
+            Associate the validator only with this request's validated online page;
+            an arbitrary persisted display cache cannot establish that association.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Page from the current complete public supporter catalog
+          headers:
+            ETag:
+              $ref: "#/components/headers/SupportersETag"
+            Cache-Control:
+              $ref: "#/components/headers/SupportersCacheControl"
+            Supporters-Refresh-After:
+              $ref: "#/components/headers/SupportersRefreshAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportersResponseDTO"
+        "304":
+          description: |
+            Selected page matches If-None-Match. No response body; reuse only the
+            validated online page associated with that exact request and tag.
+          headers:
+            ETag:
+              $ref: "#/components/headers/SupportersETag"
+            Cache-Control:
+              $ref: "#/components/headers/SupportersCacheControl"
+            Supporters-Refresh-After:
+              $ref: "#/components/headers/SupportersRefreshAfter"
+        "400":
+          description: Invalid limit or invalid, stale or mismatched cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportersErrorDTO"
+        "503":
+          description: Current public catalog is unavailable or malformed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportersErrorDTO"
   /v1/config:
     get:
       operationId: getRuntimeConfig
@@ -67,6 +157,30 @@ paths:
 
 components:
   headers:
+    SupportersETag:
+      description: Strong quoted lowercase SHA256 of the exact selected page bytes, including cursor.
+      schema:
+        type: string
+        pattern: '^"[0-9a-f]{64}"$'
+    SupportersCacheControl:
+      description: Revalidate public recognition before treating it as current.
+      schema:
+        type: string
+        enum: [no-cache]
+    SupportersRefreshAfter:
+      description: |
+        Optional foreground polling interval: one decimal integer 30..300 seconds.
+        Scheduling only, never freshness, payment, identity or login authority.
+        Missing, invalid, duplicate or out-of-range hints use 300 seconds only on
+        an accepted 200 or request-specific trusted 304. A trusted 304 can update
+        cadence. Errors, untrusted 304s and stale/closed requests cannot install a
+        hint. Do not persist validators or polling authority in the display cache.
+      schema:
+        type: integer
+        format: int32
+        minimum: 30
+        maximum: 300
+        default: 300
     RuntimeConfigETag:
       description: Entity-tag for the entire selected configuration representation.
       schema:
@@ -96,6 +210,138 @@ components:
         default: 300
       example: 120
   schemas:
+    SupportersResponseDTO:
+      type: object
+      additionalProperties: false
+      x-supporters-strict: true
+      description: |
+        Public recognition page, with no amounts, currencies, private events, email,
+        application account UUIDs, credentials or source paths. Every page repeats
+        the same complete-catalog revision. Replace last-good only after all pages
+        validate. A valid empty catalog has items [] and nextCursor null.
+      required: [schemaVersion, revision, items, nextCursor]
+      properties:
+        schemaVersion:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1
+        revision:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          minLength: 64
+          maxLength: 64
+          description: Lowercase SHA256 of the ordered complete public catalog.
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/SupporterDTO'
+        nextCursor:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 4096
+          description: Opaque continuation token, or null on the last page. Always present.
+
+    SupporterDTO:
+      x-supporter-union: true
+      description: |
+        Exactly one existing platform-discriminated public supporter shape. Provider
+        recognition keys are not application account IDs or login/linking evidence.
+      oneOf:
+        - $ref: '#/components/schemas/AfdianSupporterDTO'
+        - $ref: '#/components/schemas/KofiSupporterDTO'
+      discriminator:
+        propertyName: platform
+        mapping:
+          afdian: '#/components/schemas/AfdianSupporterDTO'
+          kofi: '#/components/schemas/KofiSupporterDTO'
+
+    AfdianSupporterDTO:
+      type: object
+      additionalProperties: false
+      x-supporter-variant: true
+      x-supporters-strict: true
+      description: Existing Afdian recognition shape, including anonymous and lapsed records.
+      required: [platform, userId, tier, rank, supporterSince, lastSupportAt, active]
+      properties:
+        platform:
+          type: string
+          enum: [afdian]
+        userId:
+          type: string
+          minLength: 1
+          description: Exact stable Afdian provider recognition key, without normalization.
+        tier:
+          type: string
+          minLength: 1
+          description: Existing tier text; preserve localized values exactly, without a new enum.
+        rank:
+          type: integer
+          format: int64
+          minimum: -9223372036854775808
+          maximum: 9223372036854775807
+          description: Existing signed 64-bit rank, without inferred activity.
+        supporterSince:
+          $ref: '#/components/schemas/SupporterUtcInstant'
+          x-supporter-utc-instant: true
+        lastSupportAt:
+          $ref: '#/components/schemas/SupporterUtcInstant'
+          x-supporter-utc-instant: true
+        active:
+          type: boolean
+          description: Explicit source activity; false records are retained, never inferred from dates.
+        displayName:
+          type: [string, 'null']
+          description: Absent, null and empty names retain anonymous display semantics.
+        avatarUrl:
+          type: [string, 'null']
+
+    KofiSupporterDTO:
+      type: object
+      additionalProperties: false
+      x-supporter-variant: true
+      x-supporters-strict: true
+      description: Existing Ko-fi one-time recognition shape, without tier, rank or private payment fields.
+      required: [platform, id, supportedAt]
+      properties:
+        platform:
+          type: string
+          enum: [kofi]
+        id:
+          type: string
+          minLength: 1
+          description: Exact stable Ko-fi provider recognition key, without normalization.
+        supportedAt:
+          $ref: '#/components/schemas/SupporterUtcInstant'
+          x-supporter-utc-instant: true
+        displayName:
+          type: [string, 'null']
+          description: Absent, null and empty names retain anonymous display semantics.
+        avatarUrl:
+          type: [string, 'null']
+
+    SupporterUtcInstant:
+      type: string
+      format: date-time
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|\+00:00)$'
+      description: |
+        Valid UTC RFC3339 instant with at most microsecond precision. Reject invalid
+        calendars, unsupported offsets and excess fractional precision rather than
+        normalizing or truncating them. Source ordering compares the represented instant.
+
+    SupportersErrorDTO:
+      type: object
+      additionalProperties: false
+      x-supporters-strict: true
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [INVALID_SUPPORTERS_REQUEST, SUPPORTERS_UNAVAILABLE]
+        message:
+          type: string
+          description: Safe public explanation, without private records, credentials, paths or internal exception details.
     RuntimeConfigResponseDTO:
       $ref: "./dtos/runtime_config.yaml#/RuntimeConfigResponseDTO"
     RuntimeConfigErrorDTO:

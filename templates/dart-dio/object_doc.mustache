@@ -1,0 +1,28 @@
+{{#models}}{{#model}}# {{pubName}}.model.{{classname}}
+
+## Load the model package
+```dart
+import 'package:{{pubName}}/api.dart';
+```
+
+{{#vendorExtensions.x-supporter-union}}
+## Public recognition union
+
+`SupporterDTO.fromJson` dispatches the exact `platform` discriminator to
+`AfdianSupporterDTO` (`afdian`) or `KofiSupporterDTO` (`kofi`). Unknown platforms
+are rejected. Both variants implement `SupporterDTO` and expose `toJson`,
+`displayName`, and `avatarUrl`; their distinct provider keys are not merged.
+UTC instant properties remain strings until the application validates their
+calendar, UTC offset, and at-most-microsecond precision before conversion.
+{{/vendorExtensions.x-supporter-union}}
+{{^vendorExtensions.x-supporter-union}}
+## Properties
+Name | Type | Description | Notes
+------------ | ------------- | ------------- | -------------
+{{#vars}}**{{name}}** | {{#vendorExtensions.x-supporter-utc-instant}}**String**{{/vendorExtensions.x-supporter-utc-instant}}{{^vendorExtensions.x-supporter-utc-instant}}{{#isPrimitiveType}}**{{dataType}}**{{/isPrimitiveType}}{{^isPrimitiveType}}[**{{dataType}}**]({{complexType}}.md){{/isPrimitiveType}}{{/vendorExtensions.x-supporter-utc-instant}} | {{{description}}} | {{^required}}[optional] {{/required}}{{#readOnly}}[readonly] {{/readOnly}}{{#defaultValue}}[default to {{{.}}}]{{/defaultValue}}
+{{/vars}}
+{{/vendorExtensions.x-supporter-union}}
+
+[[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
+
+{{/model}}{{/models}}

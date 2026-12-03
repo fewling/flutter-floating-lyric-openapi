@@ -28,11 +28,23 @@ if ($LASTEXITCODE -ne 0 -or $actualGeneratorVersion -ne $expectedGeneratorVersio
 }
 & $JavaExecutable -jar $GeneratorJar validate -i (Join-Path $sourceDirectory 'index.yaml')
 if ($LASTEXITCODE -ne 0) { throw 'OpenAPI validation failed.' }
-& $JavaExecutable -jar $GeneratorJar generate `
-    -i (Join-Path $sourceDirectory 'index.yaml') `
-    -g dart-dio -c (Join-Path $sourceDirectory 'dart-generator-config.yaml') `
-    -o $targetDirectory '--global-property=apiTests=false,modelTests=false'
-if ($LASTEXITCODE -ne 0) { throw 'Dart client generation failed.' }
+# Existing untracked SDK bookkeeping belongs to the checkout, not the schema.
+# Preserve original bytes if generation overwrites these files.
+$bookkeeping = @{}
+foreach ($relativePath in @('.gitignore', '.openapi-generator-ignore', '.openapi-generator/FILES', '.openapi-generator/VERSION')) {
+    $path = Join-Path $targetDirectory $relativePath
+    if (Test-Path -LiteralPath $path) { $bookkeeping[$path] = [IO.File]::ReadAllBytes($path) }
+}
+try {
+    & $JavaExecutable -jar $GeneratorJar generate `
+        -i (Join-Path $sourceDirectory 'index.yaml') `
+        -g dart-dio -c (Join-Path $sourceDirectory 'dart-generator-config.yaml') `
+        -t (Join-Path $sourceDirectory 'templates/dart-dio') `
+        -o $targetDirectory '--global-property=apiTests=false,modelTests=false'
+    if ($LASTEXITCODE -ne 0) { throw 'Dart client generation failed.' }
+} finally {
+    foreach ($path in $bookkeeping.Keys) { [IO.File]::WriteAllBytes($path, $bookkeeping[$path]) }
+}
 
 # The existing CI applies this source-owned SDK constraint and release metadata
 # after generation too. Never patch generated models/serialization code.
@@ -55,14 +67,16 @@ try {
     # no generated model/DTO is hand-edited.
     & $DartExecutable fix --apply --code=unused_import
     if ($LASTEXITCODE -ne 0) { throw 'Generated import normalization failed.' }
-    $runtimeConfigSources = @(
-        (Join-Path $targetDirectory 'lib/src/api/runtime_config_api.dart')
+    $publicReadSources = @(
+        (Join-Path $targetDirectory 'lib/src/api/runtime_config_api.dart'),
+        (Join-Path $targetDirectory 'lib/src/api/supporters_api.dart')
     ) + @(
         Get-ChildItem -LiteralPath (Join-Path $targetDirectory 'lib/src/model') `
-            -Filter 'runtime_config_*.dart' | ForEach-Object { $_.FullName }
+            -Filter '*.dart' | Where-Object { $_.Name -match '^(runtime_config_|supporter|afdian_supporter|kofi_supporter)' } |
+            ForEach-Object { $_.FullName }
     )
-    & $DartExecutable format @runtimeConfigSources
-    if ($LASTEXITCODE -ne 0) { throw 'Generated configuration formatting failed.' }
+    & $DartExecutable format @publicReadSources
+    if ($LASTEXITCODE -ne 0) { throw 'Generated public-read formatting failed.' }
     & node (Join-Path $sourceDirectory 'scripts/normalize-generated-markdown.mjs') $targetDirectory
     if ($LASTEXITCODE -ne 0) { throw 'Generated documentation normalization failed.' }
     & $DartExecutable test

@@ -1,0 +1,183 @@
+{{!
+  Based byte-for-byte on OpenAPI Generator 7.23.0's class.mustache except for
+  vendor-marked supporter union/variant, strict unknown-key and UTC string fixes.
+  Unmarked models retain the upstream template path and existing configuration behavior.
+}}
+{{#vendorExtensions.x-supporter-union}}
+/// Existing public recognition union, dispatched only by the wire platform.
+abstract class {{{classname}}} {
+  factory {{{classname}}}.fromJson(Map<String, dynamic> json) {
+    switch (json['platform']) {
+      case 'afdian':
+        return AfdianSupporterDTO.fromJson(json);
+      case 'kofi':
+        return KofiSupporterDTO.fromJson(json);
+      default:
+        throw const FormatException('Unsupported supporter platform.');
+    }
+  }
+
+  String? get displayName;
+  String? get avatarUrl;
+  Map<String, dynamic> toJson();
+}
+{{/vendorExtensions.x-supporter-union}}
+{{^vendorExtensions.x-supporter-union}}
+{{#vendorExtensions.x-supporter-variant}}
+import 'package:{{pubName}}/src/model/supporter_dto.dart';
+{{/vendorExtensions.x-supporter-variant}}
+{{^skipCopyWith}}
+import 'package:copy_with_extension/copy_with_extension.dart';
+{{/skipCopyWith}}
+import 'package:json_annotation/json_annotation.dart';
+{{#useEquatable}}
+import 'package:equatable/src/equatable_utils.dart';
+{{/useEquatable}}
+{{#useOptional}}
+import 'package:{{pubName}}/src/optional.dart';
+{{/useOptional}}
+
+part '{{classFilename}}.g.dart';
+
+{{!
+    Classes with polymorphism or composition may generate unused imports,
+    these need to be ignored for said classes so that there are no lint errors.
+}}
+{{#parentModel}}
+// ignore_for_file: unused_import
+
+{{/parentModel}}
+
+{{#isDeprecated}}
+@Deprecated('{{{classname}}} has been deprecated')
+{{/isDeprecated}}
+{{^skipCopyWith}}
+@CopyWith()
+{{/skipCopyWith}}
+@JsonSerializable(
+  checked: true,
+  createToJson: true,
+  disallowUnrecognizedKeys: {{#vendorExtensions.x-supporters-strict}}true{{/vendorExtensions.x-supporters-strict}}{{^vendorExtensions.x-supporters-strict}}false{{/vendorExtensions.x-supporters-strict}},
+  explicitToJson: true,
+)
+class {{{classname}}}{{#vendorExtensions.x-supporter-variant}} implements SupporterDTO{{/vendorExtensions.x-supporter-variant}} {
+{{>serialization/json_serializable/dart_constructor}}
+
+
+{{#vars}}
+  {{#description}}
+      /// {{{description}}}
+  {{/description}}
+  {{^isEnum}}
+      {{#minimum}}
+          // minimum: {{{minimum}}}
+      {{/minimum}}
+      {{#maximum}}
+          // maximum: {{{maximum}}}
+      {{/maximum}}
+  {{/isEnum}}
+  {{#deprecated}}
+  @Deprecated('{{{name}}} has been deprecated')
+  {{/deprecated}}
+  {{^isBinary}}
+{{^required}}{{#useOptional}}  @OptionalConverter()
+{{/useOptional}}{{/required}}  @JsonKey(
+    {{#defaultValue}}defaultValue: {{{defaultValue}}},{{/defaultValue}}
+    name: r'{{{baseName}}}',
+    required: {{#required}}true{{/required}}{{^required}}false{{/required}},
+    includeIfNull: {{#required}}{{#isNullable}}true{{/isNullable}}{{^isNullable}}false{{/isNullable}}{{/required}}{{^required}}false{{/required}},{{^required}}{{#useOptional}}
+    readValue: readOptionalValue,{{/useOptional}}{{/required}}
+  {{#isEnumOrRef}}
+  {{#enumUnknownDefaultCase}}
+  unknownEnumValue: {{#vendorExtensions.x-supporter-utc-instant}}String{{/vendorExtensions.x-supporter-utc-instant}}{{^vendorExtensions.x-supporter-utc-instant}}{{{datatypeWithEnum}}}{{/vendorExtensions.x-supporter-utc-instant}}.unknownDefaultOpenApi,
+  {{/enumUnknownDefaultCase}}
+  {{/isEnumOrRef}}
+  )
+  {{/isBinary}}
+  {{#isBinary}}
+  @JsonKey(ignore: true)
+  {{/isBinary}}
+
+
+  {{#required}}
+  {{#finalProperties}}final {{/finalProperties}}{{#vendorExtensions.x-supporter-utc-instant}}String{{/vendorExtensions.x-supporter-utc-instant}}{{^vendorExtensions.x-supporter-utc-instant}}{{{datatypeWithEnum}}}{{/vendorExtensions.x-supporter-utc-instant}}{{#isNullable}}?{{/isNullable}} {{{name}}};
+  {{/required}}
+  {{^required}}
+  {{#finalProperties}}final {{/finalProperties}}{{#vendorExtensions.x-supporter-utc-instant}}String{{/vendorExtensions.x-supporter-utc-instant}}{{^vendorExtensions.x-supporter-utc-instant}}{{{datatypeWithEnum}}}{{/vendorExtensions.x-supporter-utc-instant}}{{^useOptional}}?{{/useOptional}} {{{name}}};
+  {{/required}}
+
+
+
+{{/vars}}
+
+  {{#useEquatable}}
+    bool operator ==(Object other) {
+      return identical(this, other) ||
+      other is {{{classname}}} &&
+      runtimeType == other.runtimeType &&
+      equals(
+        [
+          {{#vars}}
+            {{{name}}},
+          {{/vars}}
+        ],
+        [
+          {{#vars}}
+            other.{{{name}}},
+          {{/vars}}
+        ]
+      );
+    }
+  {{/useEquatable}}
+
+  {{^useEquatable}}
+    @override
+    bool operator ==(Object other) => identical(this, other) || other is {{{classname}}} &&
+    {{#vars}}
+      other.{{{name}}} == {{{name}}}{{^-last}} &&{{/-last}}{{#-last}};{{/-last}}
+    {{/vars}}
+  {{/useEquatable}}
+
+  {{#useEquatable}}
+    @override
+    int get hashCode => runtimeType.hashCode ^ mapPropsToHashCode([
+    {{#vars}}
+        {{{name}}},
+    {{/vars}}
+    ],);
+  {{/useEquatable}}
+  {{^useEquatable}}
+    @override
+    int get hashCode =>
+    {{#vars}}
+        {{#isNullable}}({{{name}}} == null ? 0 : {{{name}}}.hashCode){{/isNullable}}{{^isNullable}}{{{name}}}.hashCode{{/isNullable}}{{^-last}} +{{/-last}}{{#-last}};{{/-last}}
+    {{/vars}}
+  {{/useEquatable}}
+
+  factory {{{classname}}}.fromJson(Map<String, dynamic> json) => _${{{classname}}}FromJson(json);
+
+  Map<String, dynamic> toJson() => _${{{classname}}}ToJson(this);
+
+  @override
+  String toString() {
+    return toJson().toString();
+  }
+
+}
+{{#vars}}
+    {{#isEnum}}
+        {{^isContainer}}
+
+{{>serialization/json_serializable/enum_inline}}
+
+        {{/isContainer}}
+        {{#isContainer}}
+            {{#mostInnerItems}}
+
+{{>serialization/json_serializable/enum_inline}}
+
+            {{/mostInnerItems}}
+        {{/isContainer}}
+    {{/isEnum}}
+{{/vars}}
+{{/vendorExtensions.x-supporter-union}}

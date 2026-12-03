@@ -58,13 +58,78 @@ local artifacts. Its [draft stored format](docs/configuration-artifact-v1.md) is
 separate from public DTOs and ETags. This does not publish to S3, activate a
 DynamoDB pointer or establish a production rollout; #317 remains open.
 
+## Public supporter read (draft #299/#335 increment)
+
+`GET /v1/supporters` is public and has no authentication requirement. Optional
+`limit` is 1..100 (default 50); `cursor` is opaque, at most 4096 characters and
+bound by the server to the complete catalog revision, limit and next offset.
+Invalid/stale/mismatched cursors return 400, not a partial success.
+
+`SupportersResponseDTO` requires `schemaVersion: 1`, lowercase full-catalog
+SHA256 `revision`, `items`, and explicitly nullable `nextCursor`. `items` retain
+the existing `platform: afdian | kofi` union: Afdian uses `userId`, exact tier,
+signed-64-bit rank, UTC `supporterSince`/`lastSupportAt`, explicit `active`, and
+optional/null names/avatar; Ko-fi uses `id`, UTC `supportedAt`, and the same
+optional/null names/avatar. Empty names and lapsed Afdian records remain valid.
+There are no amounts, currencies, private events, emails, application UUIDs,
+credentials or source paths; all new public object schemas reject unknown keys.
+
+The complete catalog orders Afdian then Ko-fi, with Afdian rank and
+`supporterSince` descending, Ko-fi `supportedAt` descending, and exact provider
+keys ascending only to break ties. A page's strong ETag hashes its exact bytes,
+including cursor. Both 200 and bodyless 304 use `Cache-Control: no-cache`.
+`If-None-Match` uses normal weak GET comparison. Current unavailable/malformed
+authority returns 503 even when an old validator matches; a valid empty catalog
+is 200. Never promote a disk display cache to a validated online page.
+
+Optional `Supporters-Refresh-After` is one integer 30..300 seconds, default 300.
+It only schedules foreground refresh, not freshness, payment or identity.
+Invalid/duplicate hints use 300 only on an accepted 200 or request-specific
+trusted 304; errors or stale/closed requests cannot install a hint. Validators
+and polling authority are session-local, not persisted in a display cache.
+
+The generated API is `getSupportersApi().getSupporters(limit:, cursor:,
+ifNoneMatch:, validateStatus:)`. Like the existing configuration API, it exposes
+raw response headers and null body on accepted 304; callers explicitly accept
+304 and own request-specific validation, complete-pagination bounds and atomic
+last-good replacement. The generated models do not replace schema/business
+validation. UTC instants remain **String** values until the app validates a real
+calendar, `Z` or `+00:00`, and at most six fractional digits before conversion.
+Exact integral JSON numbers such as `1.0` are valid; fractional, string, boolean
+or out-of-range rank values must not be coerced.
+
+### Source-owned union generation
+
+The pinned `dart-dio`/`json_serializable` generator flattens `oneOf` into a model
+requiring both platforms' keys. The scoped template under `templates/dart-dio`
+keeps the canonical `oneOf`/`platform` discriminator and emits abstract
+`SupporterDTO.fromJson` dispatch to `AfdianSupporterDTO` or `KofiSupporterDTO`.
+Both implement `SupporterDTO.toJson`, `displayName`, and `avatarUrl`; no wire
+field is renamed. Only vendor-marked supporter models receive the union,
+strict unknown-key, and UTC-string handling. Existing configuration DTO
+generation and transport behavior are unchanged. The new schemas are direct
+components to avoid this generator's external nested-discriminator ref bug.
+
+Source verification uses an actual JSON Schema validator with its optional
+RFC3339 checker explicitly enabled (absence is a tooling error):
+
+```powershell
+python -m pip install -r verification/requirements-supporters.txt
+python -m unittest discover -s verification -p test_supporters_contract.py -v
+```
+
+This is a draft local synthetic public-read foundation, not hosted provider,
+AWS persistence/inbox/writer, migration, Android or production acceptance.
+
+## Pinned Dart generation
+
 Generation is pinned to OpenAPI Generator **7.23.0**, the existing client's
 generator version. Use a local official CLI JAR and the pinned Dart SDK:
 
 ```powershell
 ./scripts/generate-dart.ps1 -GeneratorJar /path/to/openapi-generator-cli-7.23.0.jar `
   -OutputDirectory /path/to/generated-client -DartExecutable /path/to/dart `
-  -PackageVersion '0.0.9+9'
+  -PackageVersion '0.0.10+10'
 ```
 
 The script validates the source, generates the client, applies the existing

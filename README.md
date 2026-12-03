@@ -50,6 +50,14 @@ The local backend's `pollAfterSeconds` control field is storage-only and is
 removed before public policy serialization/ETag calculation; it is not a DTO
 property or a completed immutable-release format.
 
+### Offline immutable-artifact foundation
+
+The source-owned [configuration artifact command](tools/config_artifact/README.md)
+builds and independently verifies exact Git-pinned, formally schema-validated
+local artifacts. Its [draft stored format](docs/configuration-artifact-v1.md) is
+separate from public DTOs and ETags. This does not publish to S3, activate a
+DynamoDB pointer or establish a production rollout; #317 remains open.
+
 Generation is pinned to OpenAPI Generator **7.23.0**, the existing client's
 generator version. Use a local official CLI JAR and the pinned Dart SDK:
 

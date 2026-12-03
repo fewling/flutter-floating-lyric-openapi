@@ -28,13 +28,35 @@ session performs an unconditional read. A conditional response is not paid-work
 authorization. The comparison and bodyless response semantics follow
 [HTTP Semantics, sections 13.1.2 and 15.4.5](https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match).
 
+### Server-directed polling
+
+An optional `Configuration-Refresh-After` success-response header supplies one
+decimal integer interval from 30 through 300 seconds. Keep `Cache-Control:
+no-cache`: the interval is scheduling metadata, not policy freshness or spending
+permission. It does not defer launch/resume or pre-paid-action reads. A trusted
+bodyless 304 can update the interval while confirming the same policy bytes.
+
+Missing, invalid, duplicate and out-of-range values on an otherwise accepted
+200/trusted 304 use the existing 300-second default. Failed, malformed, untrusted,
+superseded or closed responses cannot install a hint. The app keeps hints only
+in memory, reschedules only changed effective foreground intervals, and does not
+introduce a poller in the overlay isolate. A cached policy cannot restore a hint.
+Older clients may ignore the header and older servers imply the default.
+
+The generated SDK exposes raw headers on its existing `Response` wrapper; it
+does not validate or schedule them. Source-owned transport tests exercise the
+header on both 200 and bodyless 304. App/server tests own validation and timing.
+The local backend's `pollAfterSeconds` control field is storage-only and is
+removed before public policy serialization/ETag calculation; it is not a DTO
+property or a completed immutable-release format.
+
 Generation is pinned to OpenAPI Generator **7.23.0**, the existing client's
 generator version. Use a local official CLI JAR and the pinned Dart SDK:
 
 ```powershell
 ./scripts/generate-dart.ps1 -GeneratorJar /path/to/openapi-generator-cli-7.23.0.jar `
   -OutputDirectory /path/to/generated-client -DartExecutable /path/to/dart `
-  -PackageVersion '0.0.8+8'
+  -PackageVersion '0.0.9+9'
 ```
 
 The script validates the source, generates the client, applies the existing

@@ -17,6 +17,7 @@ void main() {
       request.response.statusCode = HttpStatus.notModified;
       request.response.headers.set(HttpHeaders.etagHeader, '"snapshot-v1"');
       request.response.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+      request.response.headers.set('Configuration-Refresh-After', '120');
       await request.response.close();
     });
     final client = FloatingLyricApi(
@@ -34,6 +35,7 @@ void main() {
     expect(response.data, isNull);
     expect(response.headers.value(HttpHeaders.etagHeader), '"snapshot-v1"');
     expect(response.headers.value(HttpHeaders.cacheControlHeader), 'no-cache');
+    expect(response.headers.value('configuration-refresh-after'), '120');
   });
 
   test(
@@ -51,6 +53,7 @@ void main() {
           HttpHeaders.cacheControlHeader,
           'no-cache',
         );
+        request.response.headers.set('Configuration-Refresh-After', '60');
         request.response.write(
           jsonEncode({
             'schemaVersion': 1,
@@ -82,6 +85,7 @@ void main() {
         response.headers.value(HttpHeaders.cacheControlHeader),
         'no-cache',
       );
+      expect(response.headers.value('configuration-refresh-after'), '60');
       expect(response.data!.schemaVersion, 1);
       expect(response.data!.revision, 'local-synthetic-v1');
       expect(response.data!.featureFlag.isAiTranslatorEnabled, isFalse);

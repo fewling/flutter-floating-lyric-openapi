@@ -18,6 +18,9 @@ paths:
         representation. Clients must associate a validator with a previously
         validated online response; a 304 must not promote an arbitrary disk snapshot
         into current policy. Neither a 200 nor a 304 authorizes paid admission.
+        Successful responses may direct foreground polling through the optional
+        Configuration-Refresh-After header, independently of policy/body freshness.
+        It does not defer launch/resume or pre-paid-action revalidation.
       security: []
       parameters:
         - name: If-None-Match
@@ -38,6 +41,8 @@ paths:
               $ref: "#/components/headers/RuntimeConfigETag"
             Cache-Control:
               $ref: "#/components/headers/RuntimeConfigCacheControl"
+            Configuration-Refresh-After:
+              $ref: "#/components/headers/RuntimeConfigRefreshAfter"
           content:
             application/json:
               schema:
@@ -51,6 +56,8 @@ paths:
               $ref: "#/components/headers/RuntimeConfigETag"
             Cache-Control:
               $ref: "#/components/headers/RuntimeConfigCacheControl"
+            Configuration-Refresh-After:
+              $ref: "#/components/headers/RuntimeConfigRefreshAfter"
         "503":
           description: Authoritative configuration is unavailable
           content:
@@ -70,6 +77,24 @@ components:
       schema:
         type: string
         enum: [no-cache]
+    RuntimeConfigRefreshAfter:
+      description: |
+        Optional foreground polling interval, one decimal integer number of seconds
+        from 30 through 300 inclusive. Scheduling metadata only: never a cache
+        lifetime, policy validity period, paid-call permission or replacement for
+        launch/resume/pre-paid-action revalidation. A trusted 304 may change it
+        without changing the policy representation or ETag. Clients use 300 seconds
+        for an absent, invalid, duplicate or out-of-range value on an otherwise
+        accepted 200 or request-specific trusted 304. Errors, untrusted 304s and
+        stale/closed fetches cannot install metadata. Keep it session-local, not
+        restored from a disk cache. Older clients may ignore this optional header.
+      schema:
+        type: integer
+        format: int32
+        minimum: 30
+        maximum: 300
+        default: 300
+      example: 120
   schemas:
     RuntimeConfigResponseDTO:
       $ref: "./dtos/runtime_config.yaml#/RuntimeConfigResponseDTO"

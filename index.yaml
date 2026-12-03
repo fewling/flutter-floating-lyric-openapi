@@ -14,14 +14,43 @@ paths:
         Returns the revisioned feature/update configuration. This public read does
         not authorize paid work. Local rehearsal responses are explicitly synthetic.
         Unavailable configuration is an error, never a fabricated successful default.
+        Conditional reads use If-None-Match and an ETag for the entire selected
+        representation. Clients must associate a validator with a previously
+        validated online response; a 304 must not promote an arbitrary disk snapshot
+        into current policy. Neither a 200 nor a 304 authorizes paid admission.
       security: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: |
+            Previously received entity-tag(s), or *, using HTTP conditional GET
+            syntax and weak comparison. Omit when no trusted online response is
+            associated with the validator. Unavailable authority still returns 503.
+          schema:
+            type: string
+          example: '"snapshot-v1"'
       responses:
         "200":
           description: Current configuration revision
+          headers:
+            ETag:
+              $ref: "#/components/headers/RuntimeConfigETag"
+            Cache-Control:
+              $ref: "#/components/headers/RuntimeConfigCacheControl"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/RuntimeConfigResponseDTO"
+        "304":
+          description: |
+            The selected configuration matches If-None-Match. No response body;
+            reuse only the validated online representation associated with the tag.
+          headers:
+            ETag:
+              $ref: "#/components/headers/RuntimeConfigETag"
+            Cache-Control:
+              $ref: "#/components/headers/RuntimeConfigCacheControl"
         "503":
           description: Authoritative configuration is unavailable
           content:
@@ -30,6 +59,17 @@ paths:
                 $ref: "#/components/schemas/RuntimeConfigErrorDTO"
 
 components:
+  headers:
+    RuntimeConfigETag:
+      description: Entity-tag for the entire selected configuration representation.
+      schema:
+        type: string
+      example: '"snapshot-v1"'
+    RuntimeConfigCacheControl:
+      description: Revalidate before reusing a configuration as current.
+      schema:
+        type: string
+        enum: [no-cache]
   schemas:
     RuntimeConfigResponseDTO:
       $ref: "./dtos/runtime_config.yaml#/RuntimeConfigResponseDTO"

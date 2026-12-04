@@ -1,0 +1,12 @@
+additionalProperties:
+  pubName: floating_lyric_api
+  pubLibrary: floating_lyric_api
+  nullableFields: true
+  useEnumExtension: true
+  enumUnknownDefaultCase: true
+  equalityCheckMethod: equatable
+  finalProperties: true
+  serializationLibrary: json_serializable
+globalProperties:
+  apiTests: false
+  modelTests: false

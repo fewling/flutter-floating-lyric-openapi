@@ -7,6 +7,11 @@ on:
     paths:
       - "index.yaml"
       - "dtos/**"
+      - "dart-generator-config.yaml"
+      - "openapitools.json"
+      - "verification/**"
+      - "scripts/**"
+      - "templates/**"
       - ".github/workflows/openapi-codegen.yml"
   workflow_dispatch:
 
@@ -29,13 +34,27 @@ jobs:
       - name: Install openapi-generator-cli
         run: npm install @openapitools/openapi-generator-cli -g
 
+      - name: Setup source-contract verification
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify the public supporter source schema
+        run: |
+          python -m pip install -r verification/requirements-supporters.txt
+          python -m unittest discover -s verification -p test_supporters_contract.py -v
+
       - name: Generate Dart client
         run: |
           openapi-generator-cli generate \
             -i index.yaml \
             -g dart-dio \
             -o ./generated \
-            --additional-properties=pubName=floating_lyric_api,pubLibrary=floating_lyric_api,nullableFields=true,useEnumExtension=true,enumUnknownDefaultCase=true,equalityCheckMethod=equatable,finalProperties=true,useEnumExtension=true,serializationLibrary=json_serializable
+            -c dart-generator-config.yaml \
+            -t templates/dart-dio \
+            --global-property=apiTests=false,modelTests=false
+          mkdir -p generated/test
+          cp verification/*.dart generated/test/
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -54,6 +73,11 @@ jobs:
           cd generated
           # Update SDK constraint for Linux (no empty string after -i)
           dart run build_runner build --delete-conflicting-outputs
+          dart fix --apply --code=unused_import
+          dart format lib/src/api/runtime_config_api.dart lib/src/api/supporters_api.dart lib/src/model/runtime_config_*.dart lib/src/model/supporter*.dart lib/src/model/afdian_supporter*.dart lib/src/model/kofi_supporter*.dart
+          node ../scripts/normalize-generated-markdown.mjs .
+          dart test
+          dart analyze
 
       - name: Checkout target repository
         uses: actions/checkout@v4

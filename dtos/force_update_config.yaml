@@ -1,4 +1,5 @@
 ForceUpdateConfig:
+  title: ForceUpdateConfig
   type: object
   required:
     - minimumVersionAndroid

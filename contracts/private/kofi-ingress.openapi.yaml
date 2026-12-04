@@ -1,0 +1,198 @@
+openapi: 3.1.0
+info:
+  title: Private synthetic-local Ko-fi ingress draft
+  version: 0.1.0
+  description: |
+    Reversible #299/#337 source-first local contract, not a production callback.
+    This entry point is deliberately disconnected from public index.yaml, the
+    Android/Dart client and GET /v1/supporters. It declares no application login,
+    account ownership, header signature or HMAC scheme. AWS authentication is
+    deferred and cost remains NO_GO. Examples contain synthetic dummy data only.
+servers:
+  - url: http://127.0.0.1:{port}
+    description: Explicitly enabled, owned loopback rehearsal only; never a provider callback.
+    variables:
+      port:
+        default: '8080'
+        description: Replace with the explicitly owned local server port.
+tags:
+  - name: PrivateLocalKofi
+    description: Local receipt admission only, without implicit publication or recovery.
+paths:
+  /internal/local/supporters/kofi:
+    post:
+      operationId: receiveLocalKofiWebhook
+      tags: [PrivateLocalKofi]
+      summary: Admit an authenticated synthetic Ko-fi delivery into the shared inbox
+      description: |
+        This route is a private draft, not an adopted production callback path.
+        It exists only under the exact local-supporter-store profile, literal
+        loopback server address, explicit local.supporters-kofi.enabled=true and
+        an explicitly supplied server-held synthetic-only dummy token. It must
+        not become active under default or mixed profiles.
+
+        Accept only application/x-www-form-urlencoded with exactly one data
+        field. Its value is one JSON object conforming to KofiWebhookPayload;
+        raw JSON requests and additional or duplicate form fields are rejected.
+        Whole raw-form bytes and decoded data JSON UTF-8 bytes are each capped
+        at 65,536. These local admission limits are not provider maximums.
+        Strict UTF-8, duplicate JSON keys, trailing data and wrong scalar types
+        fail closed. Generated Java models do not enforce these parser checks.
+
+        Compare the nonempty verification_token to the server-held dummy token
+        before any inbox access, using bounded byte lengths and constant-time
+        comparison for equal lengths. No provider-secret lookup is performed.
+        Authenticate before treating an unsupported string type as ignored.
+
+        Only the supported Donation/non-subscription class is eligible for a
+        receipt. A positive subscription flag cannot gain recognition from the
+        Donation label. Donation admission requires explicit, well-typed false
+        subscription flags. Missing, malformed or contradictory declarations
+        must fail closed rather than be coerced into a one-time donation;
+        is_first_subscription_payment=true with is_subscription_payment=false
+        or absent is contradictory and returns 400. Consistent authenticated
+        subscription/unsupported classes are ignored without publication.
+
+        An eligible donation requires exact nonempty kofi_transaction_id, not
+        message_id, email or an account UUID. Its raw digest covers the exact
+        decoded data JSON UTF-8 bytes, including whitespace and field order.
+        Resolve a matching existing receipt before mapping or sampling the
+        fallback clock. A new receipt has expected recognition version zero;
+        an existing receipt freezes its original mapping and date. On uncertain
+        receive, one bounded exact receipt readback can confirm the matching
+        winning key/digest; no retry loop, remapping or overwrite is allowed.
+
+        Public name is trimmed from_name only when is_public is true; otherwise
+        it is null. Avatar is null. Provider extras, token, email, amount,
+        currency, message, message_id and raw payload never enter public rows
+        or responses/diagnostics. A 200 confirms only durable receipt admission
+        or authenticated ignore, never publication, recovery or delivered alerts.
+      security: []
+      x-authentication-boundary: Explicit local dummy verification_token in decoded JSON; no HTTP auth scheme.
+      x-required-profile: local-supporter-store
+      x-explicit-enable-property: local.supporters-kofi.enabled
+      x-max-raw-form-bytes: 65536
+      x-max-decoded-json-utf8-bytes: 65536
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [data]
+              properties:
+                data:
+                  type: string
+                  minLength: 1
+                  description: One JSON object as a form field, not a raw JSON request body.
+                  contentMediaType: application/json
+                  contentSchema:
+                    $ref: '#/components/schemas/KofiWebhookPayload'
+            examples:
+              syntheticOneTimeDonation:
+                summary: Dummy-only eligible one-time delivery; JSON is the data string.
+                value:
+                  data: '{"verification_token":"synthetic-only-kofi-337-token","type":"Donation","kofi_transaction_id":"synthetic-kofi-transaction-01","message_id":"synthetic-delivery-01","timestamp":"2026-12-04T11:00:00Z","is_public":true,"from_name":" Synthetic Supporter ","message":"Synthetic fixture only","is_subscription_payment":false,"is_first_subscription_payment":false}'
+      responses:
+        '200':
+          description: |
+            Eligible donation durably received (including matching replay), or
+            authenticated unsupported/subscription delivery explicitly ignored.
+            Never publication, recovery, chronology or production acceptance.
+        '400':
+          description: |
+            Malformed form/JSON/scalars, duplicate or extra form fields, missing
+            eligible transaction identity, or missing/malformed/contradictory
+            donation subscription declarations. An otherwise valid ISO timestamp
+            with more than six fractional digits is unsupported, not truncated
+            or replaced with a fallback date. No private values are echoed.
+        '401':
+          description: Missing, empty or mismatched local dummy verification token; no inbox access.
+        '409':
+          description: Existing exact transaction identity conflicts with the immutable raw digest/declaration.
+        '413':
+          description: Raw form or decoded JSON exceeds its 65,536-byte local admission cap.
+        '415':
+          description: Unsupported media type; application/json is not a fallback transport.
+        '503':
+          description: |
+            Shared store unavailable or receive remains unconfirmed after bounded
+            exact readback. It may have persisted; this is not success or rollback.
+components:
+  schemas:
+    KofiWebhookPayload:
+      type: object
+      additionalProperties: true
+      description: |
+        Private provider-shaped JSON inside the single form data string. Preserve
+        wire names; never reuse the public KofiSupporterDTO as this carrier.
+        Additional provider fields are tolerated privately, not projected or
+        copied wholesale into responses. This wire model establishes neither
+        authenticity nor donation eligibility; the domain adapter owns both.
+        Do not log, expose or derive a digest from model.toString/serialization.
+      required: [verification_token, type]
+      properties:
+        verification_token:
+          type: string
+          minLength: 1
+          writeOnly: true
+          description: Explicit synthetic-only dummy token; compare before inbox access and never expose it.
+          example: synthetic-only-kofi-337-token
+        type:
+          type: string
+          minLength: 1
+          description: |
+            Original case-sensitive class, deliberately not an enum. Donation
+            still requires strict non-subscription classification. Authenticate
+            unsupported strings before acknowledging them as ignored.
+          example: Donation
+        kofi_transaction_id:
+          type: string
+          description: |
+            Exact nonempty identity required only for an eligible donation;
+            preserve without trimming/normalization. The adapter owns local
+            event-key byte bounds and uses this as the public transaction id.
+          example: synthetic-kofi-transaction-01
+        message_id:
+          type: string
+          description: Optional private delivery provenance, never event identity or public recognition.
+          example: synthetic-delivery-01
+        timestamp:
+          type: string
+          description: |
+            Original provider timestamp text, deliberately not a generated date
+            type. The domain adapter supports ISO instants normalized to UTC;
+            an otherwise valid ISO timestamp with more than six fractional
+            digits returns 400, matching the public microsecond precision cap.
+            Missing/invalid timestamp text uses one injected clock.millis()
+            sample, represented as a millisecond instant. Resolve a matching
+            receipt first and freeze the first durable mapping/date.
+            No full permissive JavaScript Date grammar or chronology is promised.
+          example: '2026-12-04T11:00:00Z'
+        is_public:
+          type: boolean
+          description: Only exact true permits trimmed from_name in the public mapping; otherwise name is null.
+          example: true
+        from_name:
+          type: string
+          description: Optional private submitted name; project only the privacy-gated trimmed value.
+          example: Synthetic Supporter
+        message:
+          type: string
+          description: Optional private text; never public recognition, response or diagnostic content.
+          example: Synthetic fixture only
+        is_subscription_payment:
+          type: boolean
+          description: |
+            Strict boolean, without a generated false default. A positive flag
+            prevents one-time recognition. Donation classification requires
+            explicit false; missing/malformed/conflicting declarations fail closed.
+          example: false
+        is_first_subscription_payment:
+          type: boolean
+          description: |
+            Strict boolean, without a generated false default. A positive flag
+            prevents one-time recognition and requires a consistent positive
+            is_subscription_payment; false/absent parent flag is contradictory.
+          example: false

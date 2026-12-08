@@ -1,0 +1,76 @@
+{
+  "status": "PASS",
+  "actualTests": 19,
+  "actualFailures": 0,
+  "actualErrors": 0,
+  "actualSkipped": 0,
+  "sourceInputsStable": true,
+  "sourceInputs": {
+    ".gitattributes": {
+      "bytes": 437,
+      "sha256": "5b7a7ff46835a6024804310967fa57f6ba81b6d8f346b4e736bc895e52154c55"
+    },
+    "contracts/private/identity-catalogue.openapi.yaml": {
+      "bytes": 56479,
+      "sha256": "ba446a701dbe93e3a39688a892d82bb280a23807a97d8c53238ac1df0a952eec"
+    },
+    "private-identity-catalogue-generator-config.json": {
+      "bytes": 684,
+      "sha256": "860a6a629d990bbc5a1a2154807e1b94e75908378d12e9f046fa94dd43684d72"
+    },
+    "openapitools.json": {
+      "bytes": 137,
+      "sha256": "f5e1e5ddc531940ef72758c997cf6f9bae24f2636d1d0c9ba2474eb98e96d8d7"
+    },
+    "scripts/generate-private-identity-catalogue-models.ps1": {
+      "bytes": 15466,
+      "sha256": "8dcde6587ad1a6a3b6a0d93f0525604009d56978d2824c39d7271912f71d00ca"
+    },
+    "tools/identity_catalogue_schema/export_schema.py": {
+      "bytes": 20365,
+      "sha256": "d18fec050bafb855831ff1c47169d71b781d4039d67fa8df5896c66b63c072df"
+    },
+    "tools/identity_catalogue_schema/tests/test_export_schema.py": {
+      "bytes": 13628,
+      "sha256": "dd44da7fe0cb68bcdcba3d65267bf290966ad496b352ae5ebbbb542807c37f3b"
+    },
+    "verification/test_identity_catalogue_contract.py": {
+      "bytes": 10919,
+      "sha256": "29604f67ac57ff6986c3ee98eb8019737be654535de19e6ef87d85efb24e04e4"
+    },
+    "verification/identity_catalogue/fixtures/collision/alias-ownership.json": {
+      "bytes": 1889,
+      "sha256": "c87f4595351f86eee52d18d311a0e16a3bae28675b780fd82c1fdda2b31ab884"
+    },
+    "verification/identity_catalogue/fixtures/collision/identity-reservations.json": {
+      "bytes": 26807,
+      "sha256": "5d76382292c568a90d55c21aa18d49e091fb0eabcab0631700977a4cae0bd199"
+    },
+    "verification/identity_catalogue/fixtures/collision/manifest.json": {
+      "bytes": 21565,
+      "sha256": "5c28789a367f570d4f5c29e70f6242eda1c4e178739b201d2788037820e31857"
+    },
+    "verification/identity_catalogue/fixtures/negative-cases.json": {
+      "bytes": 5404,
+      "sha256": "f5d9423963c8ac80d3a70b44a068fd3154c71cb63966ce3c377b7352d6d10796"
+    },
+    "verification/identity_catalogue/fixtures/proof-references.json": {
+      "bytes": 3270,
+      "sha256": "5f6214b5cdf2be6f295e1a50fdf73cdf1138cb5bfb683d0a381a3d16464adc1b"
+    },
+    "verification/identity_catalogue/fixtures/reserved/alias-ownership.json": {
+      "bytes": 1323,
+      "sha256": "003e2d2e339e32c286814d6f9e5b2350b7a1af9ea1a5346be8dbb9f15a52762b"
+    },
+    "verification/identity_catalogue/fixtures/reserved/identity-reservations.json": {
+      "bytes": 13475,
+      "sha256": "49cf2a4310ce9177398b3d06bea75346fbc505417b5f37a2a8c3a1731664b38f"
+    },
+    "verification/identity_catalogue/fixtures/reserved/manifest.json": {
+      "bytes": 21565,
+      "sha256": "08fc5cfcef193c2e31f375ff338594c6a250fda9c6985b0156c704d4e3cb0822"
+    }
+  },
+  "actualIssuerAcceptance": false,
+  "paidServicesUsed": false
+}

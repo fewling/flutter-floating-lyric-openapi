@@ -264,6 +264,10 @@ foreach ($relative in $modelRelativePaths) {
     Assert-NoReparsePath $modelPath
     $modelText = [IO.File]::ReadAllText($modelPath, $strictUtf8).Replace("`r`n", "`n")
     if ($modelText.Contains("`r")) { throw 'Generated carrier contains an unsupported bare CR.' }
+    # This profile emits ordinary Java strings, not text blocks. Refuse a new
+    # text-block profile before changing whitespace that could be its content.
+    if ($modelText.Contains('"""')) { throw 'Generated Java text blocks require a separate formatting-profile review.' }
+    $modelText = [regex]::Replace($modelText, '[ \t]+(?=\n)', '')
     $modelText = $modelText.TrimEnd([char[]]@([char]10)) + [char]10
     [IO.File]::WriteAllText($modelPath, $modelText, $utf8)
 }

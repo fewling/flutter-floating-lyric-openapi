@@ -117,3 +117,13 @@ binds that original receipt. Every model change from g03 was only this final-new
 profile. [The current source suite](../../verification/identity_catalogue/source-checks-p05.json)
 again passed **19 tests, zero failures/errors/skips**, against the final source bytes.
 Earlier summaries above retain their historical byte bindings.
+
+The subsequent consumer whitespace check found trailing ASCII spaces emitted by
+the native templates. The source pipeline now removes trailing horizontal
+whitespace before hashing, and refuses an unreviewed Java text-block profile so
+formatting cannot silently change multiline string content. Fresh
+[g05 generation/compilation](../../verification/identity_catalogue/generation-g05.json)
+again passed **31 Java / 74 classes**; every standalone classfile is byte-identical
+to g04. No copied DTO was hand-edited and no whitespace check was disabled.
+[The final formatter-source suite](../../verification/identity_catalogue/source-checks-p06.json)
+passed **19 tests, zero failures/errors/skips**, against the updated source.

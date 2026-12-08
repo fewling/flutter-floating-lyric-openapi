@@ -1,0 +1,69 @@
+{
+  "status": "PASS",
+  "actualTests": 19,
+  "actualFailures": 0,
+  "actualErrors": 0,
+  "actualSkipped": 0,
+  "sourceInputsStable": true,
+  "sourceInputs": {
+    "tools/identity_catalogue_schema/export_schema.py": {
+      "bytes": 20366,
+      "sha256": "2a206219508efe18379de9ac9b21d88bfa87b9804074d8d7c3baee4626facfed"
+    },
+    "tools/identity_catalogue_schema/tests/test_export_schema.py": {
+      "bytes": 13629,
+      "sha256": "d6b280bb1907371910f323b3cfc09366dfba864409d540a3054ba552edecd686"
+    },
+    "verification/test_identity_catalogue_contract.py": {
+      "bytes": 10920,
+      "sha256": "57a065991af5bf37f3fb1476d10fcc85ab4a7b4e9577833333629c2f2a77bfc4"
+    },
+    "contracts/private/identity-catalogue.openapi.yaml": {
+      "bytes": 56479,
+      "sha256": "ba446a701dbe93e3a39688a892d82bb280a23807a97d8c53238ac1df0a952eec"
+    },
+    "private-identity-catalogue-generator-config.json": {
+      "bytes": 684,
+      "sha256": "860a6a629d990bbc5a1a2154807e1b94e75908378d12e9f046fa94dd43684d72"
+    },
+    "scripts/generate-private-identity-catalogue-models.ps1": {
+      "bytes": 14462,
+      "sha256": "3449703917a69633aba30ea158d49f5c7e2f8fba7ae443576a9e446e8cda4423"
+    },
+    "verification/identity_catalogue/fixtures/collision/alias-ownership.json": {
+      "bytes": 1889,
+      "sha256": "c87f4595351f86eee52d18d311a0e16a3bae28675b780fd82c1fdda2b31ab884"
+    },
+    "verification/identity_catalogue/fixtures/collision/identity-reservations.json": {
+      "bytes": 26807,
+      "sha256": "5d76382292c568a90d55c21aa18d49e091fb0eabcab0631700977a4cae0bd199"
+    },
+    "verification/identity_catalogue/fixtures/collision/manifest.json": {
+      "bytes": 21565,
+      "sha256": "5c28789a367f570d4f5c29e70f6242eda1c4e178739b201d2788037820e31857"
+    },
+    "verification/identity_catalogue/fixtures/negative-cases.json": {
+      "bytes": 5404,
+      "sha256": "f5d9423963c8ac80d3a70b44a068fd3154c71cb63966ce3c377b7352d6d10796"
+    },
+    "verification/identity_catalogue/fixtures/proof-references.json": {
+      "bytes": 3270,
+      "sha256": "5f6214b5cdf2be6f295e1a50fdf73cdf1138cb5bfb683d0a381a3d16464adc1b"
+    },
+    "verification/identity_catalogue/fixtures/reserved/alias-ownership.json": {
+      "bytes": 1323,
+      "sha256": "003e2d2e339e32c286814d6f9e5b2350b7a1af9ea1a5346be8dbb9f15a52762b"
+    },
+    "verification/identity_catalogue/fixtures/reserved/identity-reservations.json": {
+      "bytes": 13475,
+      "sha256": "49cf2a4310ce9177398b3d06bea75346fbc505417b5f37a2a8c3a1731664b38f"
+    },
+    "verification/identity_catalogue/fixtures/reserved/manifest.json": {
+      "bytes": 21565,
+      "sha256": "08fc5cfcef193c2e31f375ff338594c6a250fda9c6985b0156c704d4e3cb0822"
+    }
+  },
+  "realReparseMountCreated": false,
+  "authorityEstablished": false,
+  "paidServicesUsed": false
+}

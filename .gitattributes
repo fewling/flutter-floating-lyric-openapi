@@ -1,0 +1,8 @@
+# Private source/tool hashes and detached-file fixtures must survive checkout.
+contracts/private/identity-catalogue.* text eol=lf
+private-identity-catalogue-generator-config.json text eol=lf
+openapitools.json text eol=lf
+scripts/generate-private-identity-catalogue-models.ps1 text eol=lf
+tools/identity_catalogue_schema/** text eol=lf
+verification/test_identity_catalogue_contract.py text eol=lf
+verification/identity_catalogue/** -text

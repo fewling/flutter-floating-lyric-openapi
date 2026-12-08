@@ -1,0 +1,51 @@
+{
+  "format": "PRIVATE_CARRIER_GENERATION_DERIVED_SUMMARY",
+  "version": 1,
+  "status": "QUALIFIED_PRIVATE_CARRIER_GENERATION_AND_JAVAC_NOT_SEMANTIC_OR_ISSUER_ACCEPTANCE",
+  "actualJavaFiles": 31,
+  "actualClassFiles": 74,
+  "generationOriginalExitCode": 0,
+  "compilationOriginalExitCode": 0,
+  "javacStdoutBytes": 0,
+  "javacStderrBytes": 0,
+  "actualTerminalReceiptSha256": "7615917bb02435d68ff562afb07b40c6c41a244e80bc6896ef70299cf592bb26",
+  "actualGeneratorOwnerSha256": "02295efa4f686f6b87dabae705c77cdbc821a5678e9c87d992feb3569c0aab41",
+  "sourceInputs": [
+    {
+      "name": "identity-catalogue.openapi.yaml",
+      "bytes": 56479,
+      "sha256": "ba446a701dbe93e3a39688a892d82bb280a23807a97d8c53238ac1df0a952eec"
+    },
+    {
+      "name": "private-identity-catalogue-generator-config.json",
+      "bytes": 684,
+      "sha256": "860a6a629d990bbc5a1a2154807e1b94e75908378d12e9f046fa94dd43684d72"
+    },
+    {
+      "name": "openapitools.json",
+      "bytes": 143,
+      "sha256": "cf8d0a4b27fa3c5e422e37142ed4da7c7ae36977c7861783fa97610970a5d9bc"
+    },
+    {
+      "name": "generate-private-identity-catalogue-models.ps1",
+      "bytes": 14462,
+      "sha256": "3449703917a69633aba30ea158d49f5c7e2f8fba7ae443576a9e446e8cda4423"
+    },
+    {
+      "name": "java.exe",
+      "bytes": 50296,
+      "sha256": "d412ea875f8d8441db42c15dfacb52d95e76ceaee72d58f4ef81c7a9e5836707"
+    },
+    {
+      "name": "openapi-generator-cli-7.23.0.jar",
+      "bytes": 31730439,
+      "sha256": "cb087e40001e31eb08ef6140dd5de10938dbeb89016a1fe0481eaa25cd569026"
+    }
+  ],
+  "generatorVersion": "7.23.0",
+  "generatorJarSha256": "cb087e40001e31eb08ef6140dd5de10938dbeb89016a1fe0481eaa25cd569026",
+  "notRawProcessOutput": true,
+  "catalogueAuthorityEstablished": false,
+  "realIssuerAcceptance": false,
+  "paidServicesUsed": false
+}

@@ -1,0 +1,23 @@
+{
+  "library": "native",
+  "serializationLibrary": "jackson",
+  "useJackson3": true,
+  "useJakartaEe": true,
+  "useJspecify": true,
+  "annotationLibrary": "none",
+  "documentationProvider": "none",
+  "openApiNullable": false,
+  "useBeanValidation": false,
+  "performBeanValidation": false,
+  "supportUrlQuery": false,
+  "withXml": false,
+  "parcelableModel": false,
+  "serializableModel": false,
+  "useReflectionEqualsHashCode": false,
+  "generateBuilders": false,
+  "hideGenerationTimestamp": true,
+  "disallowAdditionalPropertiesIfNotPresent": true,
+  "failOnUnknownProperties": true,
+  "modelPackage": "com.floating.lyrics.identity.catalogue.generated",
+  "sourceFolder": "java"
+}

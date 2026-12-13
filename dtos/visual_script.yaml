@@ -1,0 +1,406 @@
+VisualMood:
+  title: VisualMood
+  description: Curated emotional mood tag for a Visual cue, aligned with MCP few-shot exemplar moods (`examples://visual-scripts/{mood}`).
+  type: string
+  enum:
+    - calm
+    - melancholic
+    - dreamy
+    - romantic
+    - warm
+    - nostalgic
+    - hopeful
+    - ethereal
+    - energetic
+    - euphoric
+    - dramatic
+    - intense
+    - mysterious
+    - playful
+    - somber
+
+VisualBackdropDTO:
+  title: VisualBackdropDTO
+  description: Layer 1 (Backdrop) configuration for a Visual cue. Rendered clipped to the Lyrics window border radius and scaled by window opacity and Visual intensity.
+  type: object
+  required:
+    - id
+    - paletteHex
+    - speed
+    - intensity
+  properties:
+    id:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+      description: Curated backdrop treatment identifier from the Visual catalog (e.g., "animated_gradient", "breathing_glow", "aurora_shader"). Unknown IDs degrade gracefully per layer on older clients.
+      example: "animated_gradient"
+    paletteHex:
+      type: array
+      minItems: 2
+      maxItems: 4
+      items:
+        type: string
+        pattern: "^#[0-9A-Fa-f]{6}$"
+      description: "Two to four #RRGGBB hex color stops for the backdrop treatment, subject to WCAG lyric readability contrast guardrails."
+      example: ["#0F172A", "#1E293B", "#38BDF8"]
+    speed:
+      type: number
+      format: double
+      minimum: 0.0
+      maximum: 1.0
+      description: Normalized backdrop motion speed from 0.0 (static) to 1.0 (maximum curated speed).
+      example: 0.35
+    intensity:
+      type: number
+      format: double
+      minimum: 0.0
+      maximum: 1.0
+      description: Normalized backdrop visual strength from 0.0 (minimal) to 1.0 (maximum within readability ceilings).
+      example: 0.6
+
+VisualMotifDTO:
+  title: VisualMotifDTO
+  description: Layer 2 (Ambient motif) configuration for a Visual cue. Lightweight particle or light motif rendered under hard particle-count and alpha ceilings.
+  type: object
+  required:
+    - id
+    - density
+    - opacity
+    - tintHex
+  properties:
+    id:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+      description: 'Curated ambient motif identifier from the Visual catalog (V1 examples: "rain", "snow", "stardust", "petals", "embers", "light_rays"). Unknown IDs degrade gracefully to no motif on older clients.'
+      example: "rain"
+    density:
+      type: number
+      format: double
+      minimum: 0.0
+      maximum: 1.0
+      description: Normalized particle or motif density from 0.0 (sparse) to 1.0 (client particle-count ceiling).
+      example: 0.4
+    opacity:
+      type: number
+      format: double
+      minimum: 0.0
+      maximum: 1.0
+      description: Normalized motif opacity from 0.0 (invisible) to 1.0; policy://readability and the client renderer enforce per-motif alpha ceilings to preserve lyric legibility.
+      example: 0.35
+    tintHex:
+      type: string
+      pattern: "^#[0-9A-Fa-f]{6}$"
+      description: "#RRGGBB hex tint color applied to the ambient motif."
+      example: "#BAE6FD"
+
+VisualLyricMotionDTO:
+  title: VisualLyricMotionDTO
+  description: Layer 3 (Kinetic lyric motion) configuration for a Visual cue. Shapes active lyric line transitions without altering font size bounds or text-outline legibility.
+  type: object
+  required:
+    - id
+    - emphasis
+    - glowHex
+  properties:
+    id:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+      description: 'Curated kinetic lyric motion identifier from the Visual catalog (V1 examples: "slide", "fade_blur_rise", "gentle_scale", "highlight_shimmer", "focus_glow"). Unknown IDs degrade gracefully to standard slide transition.'
+      example: "fade_blur_rise"
+    emphasis:
+      type: number
+      format: double
+      minimum: 0.0
+      maximum: 1.0
+      description: Normalized kinetic emphasis strength from 0.0 (minimal) to 1.0 (maximum within readability guardrails).
+      example: 0.55
+    glowHex:
+      type: string
+      pattern: "^#[0-9A-Fa-f]{6}$"
+      description: "#RRGGBB hex accent/glow color used by highlight or focus-glow lyric motion treatments."
+      example: "#7DD3FC"
+
+VisualCueDTO:
+  title: VisualCueDTO
+  description: A timestamped visual direction within a Visual script that changes the mood, backdrop, optional ambient motif, and lyric motion along the Track timeline.
+  type: object
+  required:
+    - timestampMs
+    - transitionMs
+    - mood
+    - backdrop
+    - lyricMotion
+  properties:
+    timestampMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Playback position in milliseconds along the Track timeline (0 for untimed or song-level baseCue).
+      example: 0
+    transitionMs:
+      type: integer
+      minimum: 200
+      maximum: 8000
+      description: Smooth crossfade duration in milliseconds when transitioning into this cue.
+      example: 1200
+    mood:
+      $ref: "#/VisualMood"
+    backdrop:
+      $ref: "#/VisualBackdropDTO"
+    motif:
+      oneOf:
+        - $ref: "#/VisualMotifDTO"
+        - type: "null"
+    lyricMotion:
+      $ref: "#/VisualLyricMotionDTO"
+
+VisualScriptDTO:
+  title: VisualScriptDTO
+  description: A song-level, time-synced sequence of Visual cues rendered locally against the curated Visual catalog in the overlay isolate.
+  type: object
+  required:
+    - schemaVersion
+    - catalogVersion
+    - lyricFingerprint
+    - isPersonalVariant
+    - baseCue
+    - cues
+    - generatedAt
+  properties:
+    schemaVersion:
+      type: integer
+      minimum: 1
+      description: VisualScriptDTO schema version for forward/backward compatibility.
+      example: 1
+    catalogVersion:
+      type: integer
+      minimum: 1
+      description: Curated Visual catalog version targeted by this script; older clients degrade unknown effect IDs per layer rather than rejecting the script.
+      example: 1
+    lyricFingerprint:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Deterministic normalized lyric fingerprint used as cache identity alongside catalogVersion.
+      example: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    isPersonalVariant:
+      type: boolean
+      description: False for the shared song-level default Visual script; true for a private Personal visual variant.
+      example: false
+    baseCue:
+      $ref: "#/VisualCueDTO"
+    cues:
+      type: array
+      minItems: 0
+      maxItems: 120
+      items:
+        $ref: "#/VisualCueDTO"
+      description: Time-ordered Visual cues along the Track timeline (empty array for untimed lyrics; spaced at least 2500ms apart for anti-strobe safety on timed lyrics).
+    generatedAt:
+      type: string
+      format: date-time
+      description: UTC RFC 3339 timestamp when this Visual script was generated.
+      example: "2026-12-13T12:00:00Z"
+
+VisualScriptTrackMetadataDTO:
+  title: VisualScriptTrackMetadataDTO
+  description: Song search details supplied to the Visual Script Agent for mood and section context (no third-party music metadata APIs are called in v1).
+  type: object
+  required:
+    - title
+    - artist
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: Song title.
+      example: "Midnight Rain"
+    artist:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: Song artist.
+      example: "Lunar Echo"
+    album:
+      type: string
+      maxLength: 300
+      description: Optional album name.
+      example: "After Hours"
+    durationMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Optional total track duration in milliseconds, used to bound cue timestamps when known.
+      example: 215000
+
+VisualScriptLyricLineDTO:
+  title: VisualScriptLyricLineDTO
+  description: A single timestamped lyric line from synced LRC lyrics.
+  type: object
+  required:
+    - timestampMs
+    - text
+  properties:
+    timestampMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Line start time in milliseconds from the beginning of the track.
+      example: 12400
+    text:
+      type: string
+      maxLength: 500
+      description: Lyric line text without LRC timestamp tags.
+      example: "Soft lights falling on the street"
+
+VisualScriptGenerationMode:
+  title: VisualScriptGenerationMode
+  description: Whether to resolve/generate the shared song-level default Visual script or a private Personal visual variant.
+  type: string
+  enum:
+    - default
+    - personalVariant
+
+VisualScriptCacheStatus:
+  title: VisualScriptCacheStatus
+  description: Indicates whether the returned Visual script came from shared cache or was newly generated by the agent pipeline.
+  type: string
+  enum:
+    - hit
+    - generated
+
+GenerateVisualScriptRequestDTO:
+  title: GenerateVisualScriptRequestDTO
+  description: |
+    Request payload for generating or retrieving a Visual script.
+    Callers must supply either timed `lines` or untimed `plainText` (at least one must be provided; untimed requests produce a song-level `baseCue` with empty `cues`).
+  type: object
+  required:
+    - lyricFingerprint
+    - catalogVersion
+    - trackMetadata
+    - mode
+    - consumeFreeTrial
+  properties:
+    lyricFingerprint:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Deterministic normalized lyric fingerprint used for shared cache lookup and deduplication.
+      example: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    catalogVersion:
+      type: integer
+      minimum: 1
+      description: Highest Visual catalog version supported by the calling client.
+      example: 1
+    trackMetadata:
+      $ref: "#/VisualScriptTrackMetadataDTO"
+    lines:
+      type: array
+      minItems: 1
+      maxItems: 1000
+      items:
+        $ref: "#/VisualScriptLyricLineDTO"
+      description: Timed lyric lines in playback order. Provide `lines` for timed lyrics or `plainText` for untimed lyrics.
+    plainText:
+      type: string
+      minLength: 1
+      maxLength: 20000
+      description: Untimed plain lyric text used when synced `lines` are unavailable.
+      example: "Soft lights falling on the street\nEchoes fading in the rain"
+    mode:
+      $ref: "#/VisualScriptGenerationMode"
+    stylePrompt:
+      type: string
+      minLength: 1
+      maxLength: 280
+      description: Optional user-provided mood or aesthetic hint for `personalVariant` generation.
+      example: "Warm candlelit acoustic mood with gentle embers"
+    consumeFreeTrial:
+      type: boolean
+      description: Explicit user confirmation allowing the server to consume one complimentary free-tier trial when the caller does not hold an active Pro entitlement. Must be false unless explicitly confirmed by the user.
+      example: false
+
+GenerateVisualScriptResponseDTO:
+  title: GenerateVisualScriptResponseDTO
+  description: Response payload returned by the Visual Script generation endpoint.
+  type: object
+  required:
+    - script
+    - cacheStatus
+    - quotaRemaining
+    - trialRemaining
+  properties:
+    script:
+      $ref: "#/VisualScriptDTO"
+    cacheStatus:
+      $ref: "#/VisualScriptCacheStatus"
+    quotaRemaining:
+      type: integer
+      minimum: 0
+      description: Remaining server-enforced Pro generation quota in the current fair-use window (0 when on free tier or exhausted).
+      example: 42
+    trialRemaining:
+      type: integer
+      minimum: 0
+      description: Remaining complimentary free-tier Visual script trials (0 when exhausted or not applicable).
+      example: 2
+
+VisualScriptErrorCode:
+  title: VisualScriptErrorCode
+  description: Machine-readable error code returned by the Visual Script generation endpoint.
+  type: string
+  enum:
+    - INVALID_REQUEST
+    - UNSUPPORTED_CATALOG_VERSION
+    - UNAUTHENTICATED
+    - EMAIL_NOT_VERIFIED
+    - APP_CHECK_FAILED
+    - ENTITLEMENT_REQUIRED
+    - TRIAL_CONFIRMATION_REQUIRED
+    - TRIAL_EXHAUSTED
+    - QUOTA_EXCEEDED
+    - FEATURE_DISABLED
+    - GENERATION_DISABLED
+    - VALIDATION_REPAIR_EXHAUSTED
+    - GENERATION_FAILED
+    - SERVICE_UNAVAILABLE
+    - INTERNAL_ERROR
+
+VisualScriptErrorDTO:
+  title: VisualScriptErrorDTO
+  description: Structured error payload returned by the Visual Script generation endpoint so clients can fall back gracefully to static lyric styling or prompt on-demand paywall/trial UI.
+  type: object
+  required:
+    - code
+    - message
+  properties:
+    code:
+      $ref: "#/VisualScriptErrorCode"
+    message:
+      type: string
+      minLength: 1
+      description: Safe human-readable error description without internal secrets or stack traces.
+      example: "New visual script generation is temporarily paused."
+    retryAfterSeconds:
+      type: integer
+      minimum: 0
+      description: Optional suggested retry delay in seconds (e.g., on quota limit or temporary unavailability).
+      example: 60
+    quotaRemaining:
+      type: integer
+      minimum: 0
+      description: Optional remaining Pro generation quota when relevant to the error (e.g., QUOTA_EXCEEDED).
+      example: 0
+    trialRemaining:
+      type: integer
+      minimum: 0
+      description: Optional remaining complimentary free trials when relevant to the error (e.g., TRIAL_CONFIRMATION_REQUIRED or TRIAL_EXHAUSTED).
+      example: 3

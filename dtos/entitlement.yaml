@@ -1,0 +1,62 @@
+EntitlementTier:
+  title: EntitlementTier
+  description: Effective account subscription tier.
+  type: string
+  enum:
+    - free
+    - pro
+
+EntitlementStatus:
+  title: EntitlementStatus
+  description: Lifecycle status of the server-authoritative Pro entitlement in Firestore (`entitlements/{uid}`).
+  type: string
+  enum:
+    - active
+    - grace
+    - expired
+    - comp
+
+EntitlementSource:
+  title: EntitlementSource
+  description: Authoritative origin of the entitlement record (`admin_comp` records are preserved against unrelated billing webhooks).
+  type: string
+  enum:
+    - revenuecat
+    - admin_comp
+
+EntitlementSnapshotDTO:
+  title: EntitlementSnapshotDTO
+  description: Server-authoritative Pro entitlement snapshot stored in Firestore (`entitlements/{uid}`) and cached locally on-device with a 72-hour offline grace window past `expiresAtMs`.
+  type: object
+  required:
+    - tier
+    - status
+    - verifiedAtMs
+    - source
+    - trialRemaining
+  properties:
+    tier:
+      $ref: "#/EntitlementTier"
+    status:
+      $ref: "#/EntitlementStatus"
+    expiresAtMs:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+      description: Unix epoch timestamp in milliseconds when the current entitlement period expires; null or omitted for free tier or non-expiring complimentary grants.
+      example: 1800000000000
+    verifiedAtMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Unix epoch timestamp in milliseconds when the backend last verified or synced this entitlement state.
+      example: 1797408000000
+    source:
+      $ref: "#/EntitlementSource"
+    trialRemaining:
+      type: integer
+      minimum: 0
+      description: Remaining complimentary free-tier Visual script trials for this account.
+      example: 3

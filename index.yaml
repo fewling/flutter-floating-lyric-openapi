@@ -4,9 +4,110 @@ info:
   description: API specifications for the Floating Lyric Cloud Functions.
   version: 1.0.0
 
-paths: {}
+tags:
+  - name: VisualScripts
+    description: Declarative Visual script generation and retrieval endpoints.
+
+paths:
+  /v1/visual-scripts/generate:
+    post:
+      operationId: generateVisualScript
+      tags:
+        - VisualScripts
+      summary: Generate or fetch a song-level Visual script
+      description: |
+        Firebase Auth (email-verified, non-anonymous) and App Check protected endpoint
+        for retrieving or generating a declarative **Visual script** backed by the
+        internal MCP server on Cloud Functions v2.
+
+        - For `mode: default`, checks shared `visualScriptCache` by `(lyricFingerprint, catalogVersion)`
+          first and returns immediately with `cacheStatus: hit` without spending LLM tokens.
+        - On cache miss (when Remote Config `allowNewVisualGeneration` is true), runs deterministic
+          lyric structure analysis, structured-output LLM generation against MCP resources, and
+          bounded self-repair validation before persisting shared default scripts (skipping shared
+          cache writes for `mode: personalVariant`) and atomically consuming Pro quota or an
+          explicitly confirmed free trial (`consumeFreeTrial: true`).
+        - When `isVisualScriptEnabled` is false, or when `allowNewVisualGeneration` is false on a
+          cache miss, returns `503` with a structured error code so the client falls back cleanly
+          to static lyric styling.
+      security:
+        - firebaseAuth: []
+          firebaseAppCheck: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateVisualScriptRequestDTO"
+      responses:
+        "200":
+          description: Visual script served from shared cache or freshly generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateVisualScriptResponseDTO"
+        "400":
+          description: Invalid request payload (e.g., missing both lines and plainText, invalid bounds, or unsupported catalogVersion).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisualScriptErrorDTO"
+        "401":
+          description: Missing or invalid Firebase ID token, unverified email account, or failed Firebase App Check verification.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisualScriptErrorDTO"
+        "403":
+          description: Caller lacks an active Pro entitlement and either did not confirm trial consumption or has exhausted complimentary trials.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisualScriptErrorDTO"
+        "429":
+          description: Server-enforced fair-use generation quota exceeded.
+          headers:
+            Retry-After:
+              description: Suggested wait time in seconds before retrying.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisualScriptErrorDTO"
+        "500":
+          description: Visual script generation failed or exceeded bounded validation-repair retries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisualScriptErrorDTO"
+        "503":
+          description: Visual script feature disabled, new generation circuit breaker active on cache miss, or backend temporarily unavailable.
+          headers:
+            Retry-After:
+              description: Optional suggested wait time in seconds before retrying.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisualScriptErrorDTO"
 
 components:
+  securitySchemes:
+    firebaseAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Firebase Auth ID token for a signed-in, email-verified, non-anonymous user.
+    firebaseAppCheck:
+      type: apiKey
+      in: header
+      name: X-Firebase-AppCheck
+      description: Firebase App Check attestation token protecting backend generation and cache access.
+
   schemas:
     TranslateRequestDTO:
       $ref: "./dtos/translate.yaml#/TranslateRequestDTO"
@@ -28,3 +129,15 @@ components:
       $ref: "./dtos/choreograph.yaml#/ChoreographRequestDTO"
     ChoreographResponseDTO:
       $ref: "./dtos/choreograph.yaml#/ChoreographResponseDTO"
+    VisualCueDTO:
+      $ref: "./dtos/visual_script.yaml#/VisualCueDTO"
+    VisualScriptDTO:
+      $ref: "./dtos/visual_script.yaml#/VisualScriptDTO"
+    GenerateVisualScriptRequestDTO:
+      $ref: "./dtos/visual_script.yaml#/GenerateVisualScriptRequestDTO"
+    GenerateVisualScriptResponseDTO:
+      $ref: "./dtos/visual_script.yaml#/GenerateVisualScriptResponseDTO"
+    VisualScriptErrorDTO:
+      $ref: "./dtos/visual_script.yaml#/VisualScriptErrorDTO"
+    EntitlementSnapshotDTO:
+      $ref: "./dtos/entitlement.yaml#/EntitlementSnapshotDTO"

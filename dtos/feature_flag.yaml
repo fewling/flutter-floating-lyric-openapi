@@ -13,6 +13,24 @@ FeatureFlag:
     isLyricChoreographyEnabled:
       type: boolean
       description: Whether the Lyric Choreography feature is enabled. Kill switch for both generation and rendering. Optional so older cached Remote Config payloads still parse.
+    isVisualScriptEnabled:
+      type: boolean
+      description: Master kill switch for Visual scripts rendering and generation. Optional so older cached Remote Config payloads still parse.
+    visualScriptVersionGate:
+      $ref: "./version_gate.yaml#/VersionGate"
+    allowNewVisualGeneration:
+      type: boolean
+      description: Emergency LLM cost circuit breaker for Visual script generation. When false, backend still serves shared cache hits. Optional so older cached Remote Config payloads still parse.
+    freeVisualTrialLimit:
+      type: integer
+      minimum: 0
+      description: Maximum complimentary Visual script trials granted to free-tier accounts (defaults to 3 when absent).
+      example: 3
+    proVisualMonthlyLimit:
+      type: integer
+      minimum: 0
+      description: Monthly fair-use Visual script generation cap for Pro subscribers.
+      example: 100
     aiTranslatorProviders:
       type: array
       items:

@@ -7,6 +7,8 @@ info:
 tags:
   - name: VisualScripts
     description: Declarative Visual script generation and retrieval endpoints.
+  - name: LyricStudy
+    description: Foreign-language lyric pronunciation reading guides and line-level cultural context notes.
 
 paths:
   /v1/visual-scripts/generate:
@@ -95,6 +97,120 @@ paths:
               schema:
                 $ref: "#/components/schemas/VisualScriptErrorDTO"
 
+  /v1/lyrics/reading-guide:
+    post:
+      operationId: generateLyricReadingGuide
+      tags:
+        - LyricStudy
+      summary: Generate or fetch synchronized phonetic reading guides for foreign-language lyrics
+      description: |
+        Firebase Auth (email-verified, non-anonymous) and App Check protected Pro endpoint
+        returning 1-to-1 line-aligned phonetic pronunciation guides (furigana, romaji,
+        Korean romanization, or pinyin) backed by shared Firestore caching.
+      security:
+        - firebaseAuth: []
+          firebaseAppCheck: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateReadingGuideRequestDTO"
+      responses:
+        "200":
+          description: Reading guide served from shared cache or freshly generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateReadingGuideResponseDTO"
+        "400":
+          description: Invalid request payload or unsupported reading style.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricStudyErrorDTO"
+        "401":
+          description: Missing/invalid Firebase auth, unverified email, or failed App Check.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricStudyErrorDTO"
+        "403":
+          description: Active Pro entitlement required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricStudyErrorDTO"
+        "429":
+          description: Fair-use quota exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricStudyErrorDTO"
+        "503":
+          description: Feature disabled by Remote Config or temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricStudyErrorDTO"
+
+  /v1/lyrics/explain-line:
+    post:
+      operationId: explainLyricLine
+      tags:
+        - LyricStudy
+      summary: Explain idioms, slang, and cultural context for a single lyric line
+      description: |
+        Firebase Auth (email-verified, non-anonymous) and App Check protected Pro endpoint
+        returning concise literal meaning, cultural/slang nuance, and key expressions localized
+        to `targetLocale`, backed by shared Firestore caching and per-user rate limiting.
+      security:
+        - firebaseAuth: []
+          firebaseAppCheck: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExplainLyricLineRequestDTO"
+      responses:
+        "200":
+          description: Line explanation served from shared cache or freshly generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExplainLyricLineResponseDTO"
+        "400":
+          description: Invalid request payload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricStudyErrorDTO"
+        "401":
+          description: Missing/invalid Firebase auth, unverified email, or failed App Check.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricStudyErrorDTO"
+        "403":
+          description: Active Pro entitlement required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricStudyErrorDTO"
+        "429":
+          description: Fair-use quota exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricStudyErrorDTO"
+        "503":
+          description: Feature disabled by Remote Config or temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricStudyErrorDTO"
+
 components:
   securitySchemes:
     firebaseAuth:
@@ -141,3 +257,25 @@ components:
       $ref: "./dtos/visual_script.yaml#/VisualScriptErrorDTO"
     EntitlementSnapshotDTO:
       $ref: "./dtos/entitlement.yaml#/EntitlementSnapshotDTO"
+    ReadingStyle:
+      $ref: "./dtos/lyric_study.yaml#/ReadingStyle"
+    LyricReadingLineInputDTO:
+      $ref: "./dtos/lyric_study.yaml#/LyricReadingLineInputDTO"
+    GenerateReadingGuideRequestDTO:
+      $ref: "./dtos/lyric_study.yaml#/GenerateReadingGuideRequestDTO"
+    RubySegmentDTO:
+      $ref: "./dtos/lyric_study.yaml#/RubySegmentDTO"
+    LyricLineReadingDTO:
+      $ref: "./dtos/lyric_study.yaml#/LyricLineReadingDTO"
+    GenerateReadingGuideResponseDTO:
+      $ref: "./dtos/lyric_study.yaml#/GenerateReadingGuideResponseDTO"
+    ExplainLyricLineRequestDTO:
+      $ref: "./dtos/lyric_study.yaml#/ExplainLyricLineRequestDTO"
+    KeyExpressionDTO:
+      $ref: "./dtos/lyric_study.yaml#/KeyExpressionDTO"
+    ExplainLyricLineResponseDTO:
+      $ref: "./dtos/lyric_study.yaml#/ExplainLyricLineResponseDTO"
+    LyricStudyErrorCode:
+      $ref: "./dtos/lyric_study.yaml#/LyricStudyErrorCode"
+    LyricStudyErrorDTO:
+      $ref: "./dtos/lyric_study.yaml#/LyricStudyErrorDTO"

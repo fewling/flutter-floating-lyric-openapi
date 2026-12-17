@@ -1,0 +1,302 @@
+ReadingStyle:
+  title: ReadingStyle
+  description: Phonetic reading guide format for foreign-language lyric pronunciation display.
+  type: string
+  enum:
+    - furigana_ruby
+    - romaji
+    - korean_romanization
+    - pinyin
+
+LyricReadingLineInputDTO:
+  title: LyricReadingLineInputDTO
+  description: A single lyric line supplied to the reading-guide generator with its deterministic line index and optional timestamp.
+  type: object
+  required:
+    - lineIndex
+    - text
+  properties:
+    lineIndex:
+      type: integer
+      minimum: 0
+      description: Zero-based deterministic line index in the caller's lyric list.
+      example: 0
+    timestampMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Optional line start timestamp in milliseconds for synced LRC lyrics.
+      example: 14200
+    text:
+      type: string
+      maxLength: 300
+      description: Original lyric line text without LRC timestamp prefixes.
+      example: "夜に駆ける"
+
+GenerateReadingGuideRequestDTO:
+  title: GenerateReadingGuideRequestDTO
+  description: Request payload for fetching or generating synchronized pronunciation reading guides for a song.
+  type: object
+  required:
+    - lyricFingerprint
+    - readingStyle
+    - lines
+  properties:
+    lyricFingerprint:
+      type: string
+      minLength: 16
+      maxLength: 128
+      description: Deterministic normalized lyric fingerprint used for shared Firestore cache lookup.
+      example: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    readingStyle:
+      $ref: "#/ReadingStyle"
+    sourceLanguage:
+      type: string
+      minLength: 2
+      maxLength: 16
+      description: Optional BCP-47 or shorthand source language hint (e.g., "auto", "ja", "ko", "zh").
+      example: "ja"
+    trackTitle:
+      type: string
+      maxLength: 200
+      description: Optional track title providing disambiguation context for proper nouns and kanji readings.
+      example: "Yoru ni Kakeru"
+    trackArtist:
+      type: string
+      maxLength: 200
+      description: Optional artist name providing context for readings.
+      example: "YOASOBI"
+    lines:
+      type: array
+      minItems: 1
+      maxItems: 300
+      items:
+        $ref: "#/LyricReadingLineInputDTO"
+      description: Ordered lyric lines to annotate with phonetic pronunciation readings.
+
+RubySegmentDTO:
+  title: RubySegmentDTO
+  description: A single inline ruby text segment pairing base characters with optional phonetic reading (such as Japanese furigana).
+  type: object
+  required:
+    - text
+  properties:
+    text:
+      type: string
+      maxLength: 120
+      description: Base lyric characters for this segment.
+      example: "夜"
+    reading:
+      type: string
+      maxLength: 120
+      description: Optional phonetic reading displayed above or alongside `text` (omitted for kana/punctuation).
+      example: "よる"
+
+LyricLineReadingDTO:
+  title: LyricLineReadingDTO
+  description: Phonetic reading output aligned 1-to-1 with a single input lyric line.
+  type: object
+  required:
+    - lineIndex
+    - plainReading
+  properties:
+    lineIndex:
+      type: integer
+      minimum: 0
+      description: Matching zero-based input line index.
+      example: 0
+    timestampMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Echoed timestamp in milliseconds when provided on the input line.
+      example: 14200
+    plainReading:
+      type: string
+      maxLength: 500
+      description: Single-line phonetic reading string rendered in 3-line display (e.g., romaji, hiragana, Korean romanization, or pinyin).
+      example: "yoru ni kakeru"
+    rubySegments:
+      type: array
+      maxItems: 64
+      items:
+        $ref: "#/RubySegmentDTO"
+      description: Optional structured ruby segments for Japanese furigana rendering.
+
+GenerateReadingGuideResponseDTO:
+  title: GenerateReadingGuideResponseDTO
+  description: Synchronized phonetic reading guide returned from shared cache or freshly generated.
+  type: object
+  required:
+    - schemaVersion
+    - readingStyle
+    - sourceLanguage
+    - cached
+    - lines
+  properties:
+    schemaVersion:
+      type: integer
+      minimum: 1
+      description: Reading guide schema version.
+      example: 1
+    readingStyle:
+      $ref: "#/ReadingStyle"
+    sourceLanguage:
+      type: string
+      minLength: 2
+      maxLength: 16
+      description: Detected or requested source lyric language code.
+      example: "ja"
+    cached:
+      type: boolean
+      description: True when served directly from shared Firestore cache without invoking an LLM.
+      example: true
+    modelUsed:
+      type: string
+      maxLength: 120
+      description: Optional model identifier used to generate the reading guide.
+      example: "gemini-2.5-flash"
+    lines:
+      type: array
+      items:
+        $ref: "#/LyricLineReadingDTO"
+      description: Reading guide entries aligned 1-to-1 to input line indices.
+
+ExplainLyricLineRequestDTO:
+  title: ExplainLyricLineRequestDTO
+  description: Request payload for generating a localized cultural, idiomatic, and slang context breakdown of a single lyric line.
+  type: object
+  required:
+    - targetLine
+    - targetLocale
+  properties:
+    targetLine:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: The exact lyric line selected by the user.
+      example: "沈むように溶けてゆくように"
+    previousLines:
+      type: array
+      maxItems: 2
+      items:
+        type: string
+        maxLength: 300
+      description: Up to two preceding lyric lines providing narrative context.
+    nextLines:
+      type: array
+      maxItems: 2
+      items:
+        type: string
+        maxLength: 300
+      description: Up to two following lyric lines providing narrative context.
+    trackTitle:
+      type: string
+      maxLength: 200
+      description: Optional track title for cultural/narrative context.
+      example: "Yoru ni Kakeru"
+    trackArtist:
+      type: string
+      maxLength: 200
+      description: Optional artist name for stylistic context.
+      example: "YOASOBI"
+    targetLocale:
+      type: string
+      minLength: 2
+      maxLength: 16
+      description: BCP-47 target locale for explanation copy (e.g., "en", "zh-TW", "zh-CN", "ko").
+      example: "en"
+
+KeyExpressionDTO:
+  title: KeyExpressionDTO
+  description: A highlighted vocabulary item, idiom, or slang expression extracted from the target lyric line.
+  type: object
+  required:
+    - expression
+    - gloss
+  properties:
+    expression:
+      type: string
+      maxLength: 120
+      description: Original phrase or word from the lyric line.
+      example: "溶けてゆく"
+    reading:
+      type: string
+      maxLength: 120
+      description: Optional phonetic reading of the expression.
+      example: "とけてゆく (tokete yuku)"
+    gloss:
+      type: string
+      maxLength: 240
+      description: Concise meaning/usage gloss in `targetLocale`.
+      example: "to gradually melt away; conveys softly fading into the night"
+
+ExplainLyricLineResponseDTO:
+  title: ExplainLyricLineResponseDTO
+  description: Concise mobile-ready breakdown of a lyric line's literal meaning, cultural/slang nuance, and key expressions.
+  type: object
+  required:
+    - literalMeaning
+    - nuanceAndContext
+    - keyExpressions
+    - cached
+  properties:
+    literalMeaning:
+      type: string
+      maxLength: 500
+      description: Concise literal translation of the target line in `targetLocale`.
+      example: "As if sinking, as if melting away"
+    nuanceAndContext:
+      type: string
+      maxLength: 1200
+      description: Explanation of idioms, poetic imagery, slang, wordplay, or cultural background in `targetLocale`.
+      example: "Uses '-yuku' (going/continuing away) to evoke a slow, dreamlike dissolution into the evening sky."
+    keyExpressions:
+      type: array
+      maxItems: 5
+      items:
+        $ref: "#/KeyExpressionDTO"
+      description: Up to five compact vocabulary or idiom callouts for the target line.
+    cached:
+      type: boolean
+      description: True when served from shared Firestore cache without invoking an LLM.
+      example: false
+    modelUsed:
+      type: string
+      maxLength: 120
+      description: Optional model identifier used to generate the explanation.
+      example: "gemini-2.5-flash"
+
+LyricStudyErrorCode:
+  title: LyricStudyErrorCode
+  description: Machine-readable error code returned by lyric reading-guide and line-explanation endpoints.
+  type: string
+  enum:
+    - feature_disabled
+    - invalid_request
+    - unauthenticated
+    - email_not_verified
+    - pro_required
+    - quota_exceeded
+    - alignment_failed
+    - generation_failed
+
+LyricStudyErrorDTO:
+  title: LyricStudyErrorDTO
+  description: Structured error payload returned by lyric reading-guide and line-explanation endpoints.
+  type: object
+  required:
+    - code
+    - message
+  properties:
+    code:
+      $ref: "#/LyricStudyErrorCode"
+    message:
+      type: string
+      description: Human-readable diagnostic error message.
+      example: "Active Floating Lyric Pro subscription is required for pronunciation reading guides."
+    retryAfterSeconds:
+      type: integer
+      minimum: 0
+      description: Optional retry delay in seconds when rate-limited.
+      example: 60

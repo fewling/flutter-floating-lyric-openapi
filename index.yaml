@@ -229,6 +229,10 @@ components:
       $ref: "./dtos/translate.yaml#/TranslateRequestDTO"
     TranslateResponseDTO:
       $ref: "./dtos/translate.yaml#/TranslateResponseDTO"
+    TranslateQuotaWindow:
+      $ref: "./dtos/translate.yaml#/TranslateQuotaWindow"
+    TranslateQuotaDTO:
+      $ref: "./dtos/translate.yaml#/TranslateQuotaDTO"
     AILogicTranslationRequestDTO:
       $ref: "./dtos/firebase_ai_logic.yaml#/AILogicTranslationRequestDTO"
     AILogicTranslationResponseDTO:

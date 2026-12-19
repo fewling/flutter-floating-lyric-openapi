@@ -31,6 +31,16 @@ FeatureFlag:
       minimum: 0
       description: Monthly fair-use Visual script generation cap for Pro subscribers.
       example: 100
+    freeDailyTranslationLimit:
+      type: integer
+      minimum: 0
+      description: Daily AI translation limit for free-tier accounts (defaults to 5 when absent).
+      example: 5
+    proHourlyTranslationLimit:
+      type: integer
+      minimum: 0
+      description: Hourly fair-use AI translation limit for Pro accounts (defaults to 100 when absent).
+      example: 100
     aiTranslatorProviders:
       type: array
       items:
@@ -102,6 +112,12 @@ AITranslator:
       description: Optional longer description of this translator.
     versionGate:
       $ref: "./version_gate.yaml#/VersionGate"
+    requiredTier:
+      $ref: "./entitlement.yaml#/EntitlementTier"
+    qualityBadge:
+      type: string
+      description: Optional concise quality/tier badge label for UI display.
+      example: "Pro"
 
 AIProvider:
   title: AIProvider

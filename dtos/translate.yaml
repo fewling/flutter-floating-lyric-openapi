@@ -1,3 +1,39 @@
+TranslateQuotaWindow:
+  title: TranslateQuotaWindow
+  description: Rate-limit quota window granularity for AI translation requests.
+  type: string
+  enum:
+    - daily
+    - hourly
+
+TranslateQuotaDTO:
+  title: TranslateQuotaDTO
+  description: Updated server-enforced AI translation rate-limit quota snapshot.
+  type: object
+  required:
+    - limit
+    - remaining
+    - resetAtMs
+  properties:
+    limit:
+      type: integer
+      minimum: 0
+      description: Maximum number of AI translations permitted in the current quota window.
+      example: 5
+    remaining:
+      type: integer
+      minimum: 0
+      description: Remaining AI translations available in the current quota window.
+      example: 4
+    resetAtMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Unix epoch timestamp in milliseconds when the current quota window resets.
+      example: 1797494400000
+    window:
+      $ref: "#/TranslateQuotaWindow"
+
 TranslateRequestDTO:
   type: object
   required:
@@ -10,6 +46,24 @@ TranslateRequestDTO:
       example: "[00:01.00] Some lyric line\n[00:05.00] Another line"
     translator:
       $ref: "./feature_flag.yaml#/AITranslator"
+    targetLang:
+      type: string
+      description: Optional BCP-47 or app target language code (e.g., "en", "zh", "ja").
+      example: "en"
+    cacheable:
+      type: boolean
+      default: false
+      description: Whether the server may read/write the shared public translation cache. Clients MUST set this to true ONLY for unmodified public catalog lyrics (e.g., "lrclib:*"); private, local, or edited lyrics MUST remain false.
+      example: false
+    sourceKey:
+      type: string
+      description: Optional canonical public lyric source identifier used for shared cache keying (e.g., "lrclib:12345").
+      example: "lrclib:12345"
+    forceRefresh:
+      type: boolean
+      default: false
+      description: When true, bypasses reading from the shared translation cache on explicit re-translation.
+      example: false
 
 TranslateResponseDTO:
   type: object
@@ -20,3 +74,15 @@ TranslateResponseDTO:
       type: string
       description: Translated content returned by the AI model
       example: "[00:01.00] Translated lyric line\n[00:05.00] Another translated line"
+    cached:
+      type: boolean
+      description: Whether this translation was served from the shared public translation cache.
+      example: false
+    modelUsed:
+      type: string
+      description: Actual AI model identifier used to produce the translation.
+      example: "gemini-2.5-flash"
+    tier:
+      $ref: "./entitlement.yaml#/EntitlementTier"
+    quota:
+      $ref: "#/TranslateQuotaDTO"

@@ -31,6 +31,20 @@ FeatureFlag:
       minimum: 0
       description: Monthly fair-use Visual script generation cap for Pro subscribers.
       example: 100
+    isKaraokeModeEnabled:
+      type: boolean
+      description: Master kill switch for Pro Karaoke Mode (server-default false). Optional so older cached Remote Config payloads still parse.
+    karaokeModeVersionGate:
+      $ref: "./version_gate.yaml#/VersionGate"
+    allowNewKaraokeGeneration:
+      type: boolean
+      description: Emergency LLM cost circuit breaker for Pro Karaoke Mode (server-default true). When false, backend still serves shared cache hits while pausing new LLM spend. Optional so older cached Remote Config payloads still parse.
+    proKaraokeMonthlyLimit:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Monthly newly generated karaoke songs quota for Pro subscribers.
+      example: 100
     freeDailyTranslationLimit:
       type: integer
       minimum: 0

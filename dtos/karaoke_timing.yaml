@@ -1,0 +1,275 @@
+KaraokeTrackMetadataDTO:
+  title: KaraokeTrackMetadataDTO
+  description: Track metadata supplied for karaoke word-timing generation and prosodic disambiguation.
+  type: object
+  required:
+    - title
+    - artist
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: Song title.
+      example: "Midnight Rain"
+    artist:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: Song artist.
+      example: "Lunar Echo"
+    album:
+      type:
+        - string
+        - "null"
+      maxLength: 300
+      description: Optional album name.
+      example: "After Hours"
+    durationMs:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+      description: Optional total track duration in milliseconds, used to bound final line timing when known.
+      example: 215000
+
+KaraokeLrcLineInputDTO:
+  title: KaraokeLrcLineInputDTO
+  description: A single timestamped LRC lyric line supplied for karaoke word-timing generation.
+  type: object
+  required:
+    - id
+    - timestampMs
+    - text
+  properties:
+    id:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Stable line identifier matching `LrcLine.id`.
+      example: "line-0"
+    timestampMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Line start timestamp in milliseconds from the beginning of the track.
+      example: 12400
+    text:
+      type: string
+      maxLength: 500
+      description: Original lyric line text without LRC timestamp prefixes.
+      example: "Soft lights falling on the street"
+    endMs:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+      description: Optional explicit end boundary in milliseconds derived from unfiltered blank-line markers when known.
+      example: 16200
+
+GenerateKaraokeTimingsRequestDTO:
+  title: GenerateKaraokeTimingsRequestDTO
+  description: Request payload for generating or fetching word-level karaoke timings for synced LRC lyrics.
+  type: object
+  required:
+    - sourceFingerprint
+    - trackMetadata
+    - lrcLines
+  properties:
+    sourceFingerprint:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Deterministic normalized lyric source fingerprint used for shared cache lookup and deduplication.
+      example: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    trackMetadata:
+      $ref: "#/KaraokeTrackMetadataDTO"
+    lrcLines:
+      type: array
+      minItems: 1
+      maxItems: 300
+      items:
+        $ref: "#/KaraokeLrcLineInputDTO"
+      description: Ordered timestamped LRC lines to annotate with word-level karaoke spans.
+    cacheable:
+      type: boolean
+      default: false
+      description: Whether the server may read/write the shared public karaoke timing cache. Clients MUST set this to true ONLY for unmodified public catalog lyrics; private, local, or edited lyrics MUST remain false.
+      example: false
+    forceRefresh:
+      type: boolean
+      default: false
+      description: When true, bypasses reading from the shared karaoke timing cache and requests fresh generation.
+      example: false
+
+KaraokeWordSpanDTO:
+  title: KaraokeWordSpanDTO
+  description: A single timed word or sub-line character span within a karaoke lyric line.
+  type: object
+  required:
+    - charStart
+    - charEnd
+    - startMs
+    - endMs
+  properties:
+    charStart:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Inclusive UTF-16 code-unit start offset into `lrcLines[i].text`.
+      example: 0
+    charEnd:
+      type: integer
+      format: int32
+      minimum: 1
+      description: Exclusive UTF-16 code-unit end offset into `lrcLines[i].text` (`charEnd > charStart`).
+      example: 4
+    startMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Absolute track start timestamp in milliseconds for this word span.
+      example: 12400
+    endMs:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Absolute track end timestamp in milliseconds for this word span (`endMs > startMs`).
+      example: 12950
+
+KaraokeTimedLineDTO:
+  title: KaraokeTimedLineDTO
+  description: Word-level karaoke timing alignment for a single input lyric line.
+  type: object
+  required:
+    - id
+    - startMs
+    - vocalEndMs
+    - lineEndMs
+    - words
+  properties:
+    id:
+      type: string
+      description: Matching stable line identifier from `KaraokeLrcLineInputDTO.id`.
+      example: "line-0"
+    startMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Line start timestamp in milliseconds.
+      example: 12400
+    vocalEndMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Vocal finish timestamp in milliseconds (`startMs <= vocalEndMs <= lineEndMs`).
+      example: 15800
+    lineEndMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Line display end boundary timestamp in milliseconds.
+      example: 16200
+    words:
+      type: array
+      items:
+        $ref: "#/KaraokeWordSpanDTO"
+      description: Ordered word/character timing spans covering the line text.
+
+KaraokeTimingSource:
+  title: KaraokeTimingSource
+  description: Origin of the word-level karaoke timings returned for the track.
+  type: string
+  enum:
+    - provider_word_synced
+    - ai_prosodic
+    - cached_ai
+    - audio_aligned
+
+GenerateKaraokeTimingsResponseDTO:
+  title: GenerateKaraokeTimingsResponseDTO
+  description: Response payload containing word-level karaoke timings served from cache or freshly generated.
+  type: object
+  required:
+    - schemaVersion
+    - timingSource
+    - cached
+    - generatedAt
+    - lines
+  properties:
+    schemaVersion:
+      type: integer
+      format: int32
+      minimum: 1
+      description: Karaoke word-timing payload schema version.
+      example: 1
+    timingSource:
+      $ref: "#/KaraokeTimingSource"
+    cached:
+      type: boolean
+      description: True when served from shared cache without invoking a new LLM generation.
+      example: false
+    modelUsed:
+      type:
+        - string
+        - "null"
+      description: Optional AI model identifier used to generate the karaoke timings.
+      example: "gemini-2.5-flash"
+    generatedAt:
+      type: string
+      format: date-time
+      description: UTC RFC 3339 timestamp when these karaoke timings were generated.
+      example: "2026-12-19T12:00:00Z"
+    quotaRemaining:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 0
+      description: Optional remaining monthly Pro karaoke generation quota after this request.
+      example: 99
+    lines:
+      type: array
+      items:
+        $ref: "#/KaraokeTimedLineDTO"
+      description: Word-level karaoke timings aligned 1-to-1 with the input LRC lines.
+
+KaraokeTimingErrorCode:
+  title: KaraokeTimingErrorCode
+  description: Machine-readable error code returned by the karaoke word-timing generation endpoint.
+  type: string
+  enum:
+    - feature_disabled
+    - generation_disabled
+    - invalid_request
+    - unauthenticated
+    - email_not_verified
+    - pro_required
+    - quota_exceeded
+    - validation_failed
+    - generation_failed
+
+KaraokeTimingErrorDTO:
+  title: KaraokeTimingErrorDTO
+  description: Structured error payload returned by the karaoke word-timing generation endpoint.
+  type: object
+  required:
+    - code
+    - message
+  properties:
+    code:
+      $ref: "#/KaraokeTimingErrorCode"
+    message:
+      type: string
+      description: Safe human-readable diagnostic error message.
+      example: "Active Floating Lyric Pro subscription is required for karaoke word timings."
+    retryAfterSeconds:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 0
+      description: Optional suggested retry delay in seconds when rate-limited or temporarily unavailable.
+      example: 60

@@ -9,6 +9,8 @@ tags:
     description: Declarative Visual script generation and retrieval endpoints.
   - name: LyricStudy
     description: Foreign-language lyric pronunciation reading guides and line-level cultural context notes.
+  - name: KaraokeTiming
+    description: Word-level karaoke timing generation and retrieval endpoints.
 
 paths:
   /v1/visual-scripts/generate:
@@ -211,6 +213,88 @@ paths:
               schema:
                 $ref: "#/components/schemas/LyricStudyErrorDTO"
 
+  /v1/lyrics/karaoke-timing:
+    post:
+      operationId: generateKaraokeTimings
+      tags:
+        - KaraokeTiming
+      summary: Generate or fetch word-level karaoke timings for synced LRC lyrics
+      description: |
+        Firebase Auth (email-verified, non-anonymous) and App Check protected Pro endpoint
+        returning word-level karaoke timing spans aligned 1-to-1 with supplied synced LRC lines.
+
+        - When `cacheable: true` and `forceRefresh: false`, checks the shared cache by
+          `sourceFingerprint` first and returns immediately without spending LLM tokens.
+        - On cache miss (when Remote Config `allowNewKaraokeGeneration` is true), generates and
+          validates word-level prosodic timings, persists cacheable results, and atomically
+          consumes Pro monthly karaoke generation quota.
+        - When `isKaraokeModeEnabled` is false, or when `allowNewKaraokeGeneration` is false on a
+          cache miss, returns `503` with a structured error code so the client falls back cleanly.
+      security:
+        - firebaseAuth: []
+          firebaseAppCheck: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateKaraokeTimingsRequestDTO"
+      responses:
+        "200":
+          description: Word-level karaoke timings served from shared cache or freshly generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateKaraokeTimingsResponseDTO"
+        "400":
+          description: Invalid request payload (e.g., empty lines, invalid bounds, or malformed fields).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "401":
+          description: Missing or invalid Firebase ID token, unverified email account, or failed Firebase App Check verification.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "403":
+          description: Active Pro entitlement required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "429":
+          description: Monthly Pro karaoke generation quota exceeded.
+          headers:
+            Retry-After:
+              description: Suggested wait time in seconds before retrying.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "500":
+          description: Karaoke timing generation or alignment validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "503":
+          description: Karaoke mode disabled by Remote Config, new generation circuit breaker active on cache miss, or backend temporarily unavailable.
+          headers:
+            Retry-After:
+              description: Optional suggested wait time in seconds before retrying.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+
 components:
   securitySchemes:
     firebaseAuth:
@@ -283,3 +367,21 @@ components:
       $ref: "./dtos/lyric_study.yaml#/LyricStudyErrorCode"
     LyricStudyErrorDTO:
       $ref: "./dtos/lyric_study.yaml#/LyricStudyErrorDTO"
+    KaraokeTrackMetadataDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeTrackMetadataDTO"
+    KaraokeLrcLineInputDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeLrcLineInputDTO"
+    GenerateKaraokeTimingsRequestDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/GenerateKaraokeTimingsRequestDTO"
+    KaraokeWordSpanDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeWordSpanDTO"
+    KaraokeTimedLineDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeTimedLineDTO"
+    KaraokeTimingSource:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeTimingSource"
+    GenerateKaraokeTimingsResponseDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/GenerateKaraokeTimingsResponseDTO"
+    KaraokeTimingErrorCode:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeTimingErrorCode"
+    KaraokeTimingErrorDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeTimingErrorDTO"

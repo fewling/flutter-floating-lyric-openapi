@@ -230,6 +230,14 @@ GenerateKaraokeTimingsResponseDTO:
       minimum: 0
       description: Optional remaining monthly Pro karaoke generation quota after this request.
       example: 99
+    creditsRemaining:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 0
+      description: Optional remaining consumable karaoke credit balance after this request.
+      example: 9
     lines:
       type: array
       items:
@@ -256,6 +264,7 @@ KaraokeTimingErrorCode:
     - job_not_found
     - alignment_failed
     - too_many_concurrent_jobs
+    - insufficient_credits
 
 KaraokeTimingErrorDTO:
   title: KaraokeTimingErrorDTO
@@ -428,3 +437,83 @@ KaraokeAlignmentJobStatusDTO:
       $ref: "#/GenerateKaraokeTimingsResponseDTO"
     error:
       $ref: "#/KaraokeTimingErrorDTO"
+
+KaraokeCreditPackDTO:
+  title: KaraokeCreditPackDTO
+  description: Purchasable pay-per-use consumable karaoke credit pack exposed by the server.
+  type: object
+  required:
+    - productId
+    - credits
+    - recommended
+  properties:
+    productId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Canonical store/RevenueCat consumable SKU identifier (e.g., `karaoke_credits_10`, `karaoke_credits_30`, `karaoke_credits_100`).
+      example: "karaoke_credits_30"
+    credits:
+      type: integer
+      format: int32
+      minimum: 1
+      description: Number of consumable karaoke credits granted by purchasing this pack.
+      example: 30
+    recommended:
+      type: boolean
+      default: false
+      description: Whether this credit pack should be highlighted as the recommended option in the client UI.
+      example: true
+
+KaraokeCreditsWalletDTO:
+  title: KaraokeCreditsWalletDTO
+  description: Server-authoritative pay-per-use consumable karaoke credit wallet snapshot (`karaokeCredits/{uid}`) paired with available purchase packs.
+  type: object
+  required:
+    - balance
+    - starterGranted
+    - starterCredits
+    - lifetimePurchased
+    - lifetimeConsumed
+    - updatedAtMs
+    - packs
+  properties:
+    balance:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Current available consumable karaoke credit balance.
+      example: 12
+    starterGranted:
+      type: boolean
+      description: Whether complimentary starter karaoke credits have already been granted to this account.
+      example: true
+    starterCredits:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Number of complimentary starter karaoke credits granted to this account (0 if none granted).
+      example: 2
+    lifetimePurchased:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Cumulative gross consumable karaoke credits purchased by this account.
+      example: 30
+    lifetimeConsumed:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Cumulative net consumable karaoke credits consumed by completed alignment jobs.
+      example: 20
+    updatedAtMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Unix epoch timestamp in milliseconds when the credit wallet was last updated.
+      example: 1797408000000
+    packs:
+      type: array
+      items:
+        $ref: "#/KaraokeCreditPackDTO"
+      description: Server-configured consumable karaoke credit packs available for purchase.

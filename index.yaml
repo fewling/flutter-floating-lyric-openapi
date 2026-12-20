@@ -360,6 +360,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "402":
+          description: Insufficient consumable karaoke credits (`insufficient_credits`) to create a new audio forced-alignment job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
         "403":
           description: Active Pro entitlement required.
           content:
@@ -447,6 +453,54 @@ paths:
                 $ref: "#/components/schemas/KaraokeTimingErrorDTO"
         "503":
           description: Karaoke audio sync disabled by Remote Config or alignment backend temporarily unavailable.
+          headers:
+            Retry-After:
+              description: Optional suggested wait time in seconds before retrying.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+
+  /v1/lyrics/karaoke-credits:
+    get:
+      operationId: getKaraokeCredits
+      tags:
+        - KaraokeTiming
+      summary: Fetch the caller's consumable karaoke credit wallet and available packs
+      description: |
+        Firebase Auth (email-verified, non-anonymous) and App Check protected endpoint
+        returning the caller's server-authoritative pay-per-use consumable karaoke credit
+        wallet snapshot (`karaokeCredits/{uid}`) along with server-configured purchase packs.
+
+        - Automatically grants complimentary starter free credits once on the first verified,
+          non-anonymous user call when configured via Remote Config (`karaokeStarterFreeCredits`).
+      security:
+        - firebaseAuth: []
+          firebaseAppCheck: []
+      responses:
+        "200":
+          description: Current consumable karaoke credit wallet snapshot and available credit packs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeCreditsWalletDTO"
+        "401":
+          description: Missing or invalid Firebase ID token, unverified email account, or failed Firebase App Check verification.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "403":
+          description: Caller is not authorized to access consumable karaoke credits (e.g., anonymous or restricted account).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "503":
+          description: Karaoke credit service disabled by Remote Config or temporarily unavailable.
           headers:
             Retry-After:
               description: Optional suggested wait time in seconds before retrying.
@@ -558,3 +612,7 @@ components:
       $ref: "./dtos/karaoke_timing.yaml#/KaraokeAlignmentJobStage"
     KaraokeAlignmentJobStatusDTO:
       $ref: "./dtos/karaoke_timing.yaml#/KaraokeAlignmentJobStatusDTO"
+    KaraokeCreditPackDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeCreditPackDTO"
+    KaraokeCreditsWalletDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeCreditsWalletDTO"

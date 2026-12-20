@@ -238,7 +238,7 @@ GenerateKaraokeTimingsResponseDTO:
 
 KaraokeTimingErrorCode:
   title: KaraokeTimingErrorCode
-  description: Machine-readable error code returned by the karaoke word-timing generation endpoint.
+  description: Machine-readable error code returned by karaoke word-timing and audio forced-alignment endpoints.
   type: string
   enum:
     - feature_disabled
@@ -250,10 +250,16 @@ KaraokeTimingErrorCode:
     - quota_exceeded
     - validation_failed
     - generation_failed
+    - audio_too_large
+    - audio_too_long
+    - unsupported_audio_format
+    - job_not_found
+    - alignment_failed
+    - too_many_concurrent_jobs
 
 KaraokeTimingErrorDTO:
   title: KaraokeTimingErrorDTO
-  description: Structured error payload returned by the karaoke word-timing generation endpoint.
+  description: Structured error payload returned by karaoke word-timing and audio forced-alignment endpoints.
   type: object
   required:
     - code
@@ -273,3 +279,152 @@ KaraokeTimingErrorDTO:
       minimum: 0
       description: Optional suggested retry delay in seconds when rate-limited or temporarily unavailable.
       example: 60
+
+KaraokeAudioAlignmentLrcLineInputDTO:
+  title: KaraokeAudioAlignmentLrcLineInputDTO
+  description: A single lyric line supplied for karaoke audio forced-alignment. Supports both timestamped LRC lines and untimed plain lyrics.
+  type: object
+  required:
+    - id
+    - text
+  properties:
+    id:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Stable line identifier matching `LrcLine.id` and echoed in `KaraokeTimedLineDTO.id`.
+      example: "line-0"
+    timestampMs:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+      description: Optional line start timestamp in milliseconds from the beginning of the track; null or omitted for untimed plain lyrics.
+      example: 12400
+    text:
+      type: string
+      maxLength: 500
+      description: Original lyric line text without LRC timestamp prefixes.
+      example: "Soft lights falling on the street"
+    endMs:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+      description: Optional explicit end boundary in milliseconds derived from unfiltered blank-line markers when known.
+      example: 16200
+
+KaraokeAudioAlignmentJobRequestDTO:
+  title: KaraokeAudioAlignmentJobRequestDTO
+  description: JSON metadata payload submitted alongside user-supplied audio to create an asynchronous karaoke audio forced-alignment job.
+  type: object
+  required:
+    - trackMetadata
+    - lrcLines
+  properties:
+    sourceFingerprint:
+      type:
+        - string
+        - "null"
+      minLength: 1
+      maxLength: 256
+      description: Optional deterministic normalized lyric source fingerprint used for shared cache lookup and deduplication when `cacheable` is true.
+      example: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    trackMetadata:
+      $ref: "#/KaraokeTrackMetadataDTO"
+    lrcLines:
+      type: array
+      minItems: 1
+      maxItems: 300
+      items:
+        $ref: "#/KaraokeAudioAlignmentLrcLineInputDTO"
+      description: Ordered timed LRC or untimed plain lyric lines to align against the uploaded vocal track.
+    schemaVersion:
+      type: integer
+      format: int32
+      minimum: 1
+      default: 1
+      description: Requested karaoke word-timing payload schema version.
+      example: 1
+    cacheable:
+      type: boolean
+      default: false
+      description: Whether the server may read/write the shared public `audio_aligned` karaoke timing cache. Clients MUST set this to true ONLY for unmodified public catalog lyrics; private, local, or edited lyrics MUST remain false.
+      example: false
+    forceRefresh:
+      type: boolean
+      default: false
+      description: When true, bypasses reading from the shared `audio_aligned` karaoke timing cache and runs fresh audio forced alignment.
+      example: false
+    languageHint:
+      type:
+        - string
+        - "null"
+      minLength: 2
+      maxLength: 16
+      description: Optional ISO/BCP-47 shorthand language hint for script-aware vocal romanization (e.g., "en", "zh", "yue", "ja", "ko").
+      example: "yue"
+
+KaraokeAlignmentJobStatus:
+  title: KaraokeAlignmentJobStatus
+  description: Lifecycle status of an asynchronous karaoke audio forced-alignment job.
+  type: string
+  enum:
+    - queued
+    - processing
+    - completed
+    - failed
+
+KaraokeAlignmentJobStage:
+  title: KaraokeAlignmentJobStage
+  description: Fine-grained processing stage of an asynchronous karaoke audio forced-alignment job.
+  type: string
+  enum:
+    - queued
+    - decoding
+    - separating_vocals
+    - aligning_lyrics
+    - refining
+    - completed
+    - failed
+
+KaraokeAlignmentJobStatusDTO:
+  title: KaraokeAlignmentJobStatusDTO
+  description: Status, progress stage, and terminal result or error payload for a karaoke audio forced-alignment job.
+  type: object
+  required:
+    - jobId
+    - status
+    - stage
+  properties:
+    jobId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Unique identifier for the alignment job.
+      example: "kjob_01JXYZ9ABC1234567890"
+    status:
+      $ref: "#/KaraokeAlignmentJobStatus"
+    stage:
+      $ref: "#/KaraokeAlignmentJobStage"
+    pollAfterMs:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 250
+      description: Recommended polling delay in milliseconds while the job is queued or processing.
+      example: 1500
+    expiresAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: UTC RFC 3339 timestamp when this transient job record expires and is purged.
+      example: "2026-12-20T12:25:00Z"
+    result:
+      $ref: "#/GenerateKaraokeTimingsResponseDTO"
+    error:
+      $ref: "#/KaraokeTimingErrorDTO"

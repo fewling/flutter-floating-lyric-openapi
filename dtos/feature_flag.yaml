@@ -45,6 +45,23 @@ FeatureFlag:
       minimum: 0
       description: Monthly newly generated karaoke songs quota for Pro subscribers.
       example: 100
+    isKaraokeAudioSyncEnabled:
+      type: boolean
+      default: false
+      description: Master kill switch for Pro Karaoke Studio Audio Forced-Alignment (server-default false). Optional so older cached Remote Config payloads still parse.
+    proKaraokeAudioMonthlyLimit:
+      type: integer
+      format: int32
+      default: 50
+      minimum: 0
+      description: Monthly audio-aligned karaoke songs quota for Pro subscribers (defaults to 50 when absent).
+      example: 50
+    karaokeAudioSyncBaseUrl:
+      type:
+        - string
+        - "null"
+      description: Optional Cloud Run GPU base URL override for Karaoke Studio Audio Forced-Alignment configured via Remote Config.
+      example: "https://karaoke-align-api.example.run.app"
     freeDailyTranslationLimit:
       type: integer
       minimum: 0

@@ -295,6 +295,169 @@ paths:
               schema:
                 $ref: "#/components/schemas/KaraokeTimingErrorDTO"
 
+  /v1/lyrics/karaoke-alignment/jobs:
+    post:
+      operationId: createKaraokeAlignmentJob
+      tags:
+        - KaraokeTiming
+      summary: Create an asynchronous karaoke audio forced-alignment job
+      description: |
+        Firebase Auth (email-verified, non-anonymous) and App Check protected Pro endpoint
+        that aligns supplied lyric lines (timed LRC or untimed plain lyrics) against a
+        user-supplied local audio file using vocal separation and CTC forced alignment.
+
+        - Accepts `multipart/form-data` with compressed user audio (`<= 15 MB`, `<= 12 min`)
+          and a JSON-encoded `KaraokeAudioAlignmentJobRequestDTO` in `metadata`.
+        - When `cacheable: true` and `forceRefresh: false` matches an existing `audio_aligned`
+          entry in the shared zero-text cache, returns `200 OK` immediately with
+          `status: completed` and `result` populated, skipping GPU execution and quota debit.
+        - Otherwise validates inputs, verifies Pro entitlement and monthly audio-alignment
+          quota, and returns `202 Accepted` with a pollable `jobId`.
+        - Uploaded audio is processed strictly ephemerally and deleted unconditionally after
+          alignment; neither audio nor raw lyric text is persisted at rest.
+      security:
+        - firebaseAuth: []
+          firebaseAppCheck: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - audio
+                - metadata
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                  description: Compressed user-supplied audio file (`<= 15 MB`, `<= 12 min`; e.g., Opus, AAC/M4A, MP3, FLAC, OGG, WAV).
+                metadata:
+                  type: string
+                  description: JSON-encoded `KaraokeAudioAlignmentJobRequestDTO` describing track metadata, lyric lines, caching flags, and optional language hint.
+      responses:
+        "200":
+          description: Fast-path cache hit returning completed `audio_aligned` timings without queuing GPU work.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeAlignmentJobStatusDTO"
+        "202":
+          description: Asynchronous audio forced-alignment job accepted and queued for processing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeAlignmentJobStatusDTO"
+        "400":
+          description: Invalid multipart payload, malformed metadata JSON, unsupported audio format, or audio duration out of bounds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "401":
+          description: Missing or invalid Firebase ID token, unverified email account, or failed Firebase App Check verification.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "403":
+          description: Active Pro entitlement required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "413":
+          description: Uploaded audio file exceeds the maximum allowed size (15 MB).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "429":
+          description: Monthly Pro audio-alignment quota exceeded or too many concurrent alignment jobs active for this user.
+          headers:
+            Retry-After:
+              description: Suggested wait time in seconds before retrying.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "503":
+          description: Karaoke audio sync disabled by Remote Config or alignment backend temporarily unavailable.
+          headers:
+            Retry-After:
+              description: Optional suggested wait time in seconds before retrying.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+
+  /v1/lyrics/karaoke-alignment/jobs/{jobId}:
+    get:
+      operationId: getKaraokeAlignmentJob
+      tags:
+        - KaraokeTiming
+      summary: Poll status and result of a karaoke audio forced-alignment job
+      description: |
+        Firebase Auth (email-verified, non-anonymous) and App Check protected Pro endpoint
+        returning current lifecycle status, processing stage, and (once terminal) the aligned
+        `GenerateKaraokeTimingsResponseDTO` result or structured error for a caller-owned job.
+        Returns `404` when the job does not exist, has expired, or belongs to a different user.
+      security:
+        - firebaseAuth: []
+          firebaseAppCheck: []
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          description: Alignment job identifier returned by `createKaraokeAlignmentJob`.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      responses:
+        "200":
+          description: Current status and optional terminal result or error for the alignment job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeAlignmentJobStatusDTO"
+        "401":
+          description: Missing or invalid Firebase ID token, unverified email account, or failed Firebase App Check verification.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "403":
+          description: Active Pro entitlement required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "404":
+          description: Alignment job not found, expired, or not owned by the authenticated caller.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+        "503":
+          description: Karaoke audio sync disabled by Remote Config or alignment backend temporarily unavailable.
+          headers:
+            Retry-After:
+              description: Optional suggested wait time in seconds before retrying.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KaraokeTimingErrorDTO"
+
 components:
   securitySchemes:
     firebaseAuth:
@@ -385,3 +548,13 @@ components:
       $ref: "./dtos/karaoke_timing.yaml#/KaraokeTimingErrorCode"
     KaraokeTimingErrorDTO:
       $ref: "./dtos/karaoke_timing.yaml#/KaraokeTimingErrorDTO"
+    KaraokeAudioAlignmentLrcLineInputDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeAudioAlignmentLrcLineInputDTO"
+    KaraokeAudioAlignmentJobRequestDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeAudioAlignmentJobRequestDTO"
+    KaraokeAlignmentJobStatus:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeAlignmentJobStatus"
+    KaraokeAlignmentJobStage:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeAlignmentJobStage"
+    KaraokeAlignmentJobStatusDTO:
+      $ref: "./dtos/karaoke_timing.yaml#/KaraokeAlignmentJobStatusDTO"

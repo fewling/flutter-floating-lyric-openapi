@@ -62,6 +62,13 @@ FeatureFlag:
         - "null"
       description: Optional Cloud Run GPU base URL override for Karaoke Studio Audio Forced-Alignment configured via Remote Config.
       example: "https://karaoke-align-api.example.run.app"
+    karaokeStarterFreeCredits:
+      type: integer
+      format: int32
+      default: 2
+      minimum: 0
+      description: Complimentary starter consumable karaoke credits auto-granted once on first verified non-anonymous user wallet access (defaults to 2 when absent).
+      example: 2
     freeDailyTranslationLimit:
       type: integer
       minimum: 0

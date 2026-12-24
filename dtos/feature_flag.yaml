@@ -48,13 +48,13 @@ FeatureFlag:
     isKaraokeAudioSyncEnabled:
       type: boolean
       default: false
-      description: Master kill switch for Pro Karaoke Studio Audio Forced-Alignment (server-default false). Optional so older cached Remote Config payloads still parse.
+      description: Master kill switch for Karaoke Studio Audio Forced-Alignment (pay-per-use consumable credits; server-default false). Optional so older cached Remote Config payloads still parse.
     proKaraokeAudioMonthlyLimit:
       type: integer
       format: int32
       default: 50
       minimum: 0
-      description: Monthly audio-aligned karaoke songs quota for Pro subscribers (defaults to 50 when absent).
+      description: Legacy monthly audio-aligned karaoke songs quota retained for backwards compatibility (defaults to 50 when absent; Studio audio alignment uses pay-per-use consumable credits).
       example: 50
     karaokeAudioSyncBaseUrl:
       type:

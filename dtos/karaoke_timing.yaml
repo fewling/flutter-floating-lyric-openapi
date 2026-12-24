@@ -135,8 +135,8 @@ KaraokeWordSpanDTO:
     endMs:
       type: integer
       format: int64
-      minimum: 1
-      description: Absolute track end timestamp in milliseconds for this word span (`endMs > startMs`).
+      minimum: 0
+      description: Absolute track end timestamp in milliseconds for this word span (`endMs >= startMs`).
       example: 12950
 
 KaraokeTimedLineDTO:
@@ -152,6 +152,8 @@ KaraokeTimedLineDTO:
   properties:
     id:
       type: string
+      minLength: 1
+      maxLength: 128
       description: Matching stable line identifier from `KaraokeLrcLineInputDTO.id`.
       example: "line-0"
     startMs:
@@ -215,7 +217,8 @@ GenerateKaraokeTimingsResponseDTO:
       type:
         - string
         - "null"
-      description: Optional AI model identifier used to generate the karaoke timings.
+      maxLength: 120
+      description: Optional AI or alignment model identifier used to generate the karaoke timings.
       example: "gemini-2.5-flash"
     generatedAt:
       type: string
@@ -228,7 +231,7 @@ GenerateKaraokeTimingsResponseDTO:
         - "null"
       format: int32
       minimum: 0
-      description: Optional remaining monthly Pro karaoke generation quota after this request.
+      description: Optional remaining monthly Pro karaoke generation quota after this request (populated by Phase 1 AI prosodic timing).
       example: 99
     creditsRemaining:
       type:
@@ -236,7 +239,7 @@ GenerateKaraokeTimingsResponseDTO:
         - "null"
       format: int32
       minimum: 0
-      description: Optional remaining consumable karaoke credit balance after this request.
+      description: Optional remaining consumable karaoke credit balance after this request (populated by Studio audio forced-alignment).
       example: 9
     lines:
       type: array
@@ -246,29 +249,41 @@ GenerateKaraokeTimingsResponseDTO:
 
 KaraokeTimingErrorCode:
   title: KaraokeTimingErrorCode
-  description: Machine-readable error code returned by karaoke word-timing and audio forced-alignment endpoints.
+  description: |
+    Machine-readable error code returned by karaoke word-timing, audio forced-alignment,
+    and karaoke credit endpoints. `pro_required` is retained for Phase 1 AI prosodic timing
+    (`generateKaraokeTimings`) and backwards compatibility; Studio audio forced-alignment uses
+    pay-per-use consumable credits (`insufficient_credits`).
   type: string
   enum:
     - feature_disabled
     - generation_disabled
     - invalid_request
     - unauthenticated
+    - app_check_failed
     - email_not_verified
+    - anonymous_not_allowed
     - pro_required
     - quota_exceeded
     - validation_failed
     - generation_failed
+    - internal_error
     - audio_too_large
     - audio_too_long
+    - audio_too_short
+    - audio_lyrics_duration_mismatch
     - unsupported_audio_format
     - job_not_found
     - alignment_failed
+    - no_vocals_detected
     - too_many_concurrent_jobs
+    - rate_limit_exceeded
+    - refund_cap_exceeded
     - insufficient_credits
 
 KaraokeTimingErrorDTO:
   title: KaraokeTimingErrorDTO
-  description: Structured error payload returned by karaoke word-timing and audio forced-alignment endpoints.
+  description: Structured error payload returned by karaoke word-timing, audio forced-alignment, and karaoke credit endpoints.
   type: object
   required:
     - code
@@ -278,8 +293,9 @@ KaraokeTimingErrorDTO:
       $ref: "#/KaraokeTimingErrorCode"
     message:
       type: string
+      minLength: 1
       description: Safe human-readable diagnostic error message.
-      example: "Active Floating Lyric Pro subscription is required for karaoke word timings."
+      example: "Insufficient consumable karaoke credits. Purchase a credit pack to continue."
     retryAfterSeconds:
       type:
         - integer
@@ -355,7 +371,7 @@ KaraokeAudioAlignmentJobRequestDTO:
       format: int32
       minimum: 1
       default: 1
-      description: Requested karaoke word-timing payload schema version.
+      description: Requested karaoke word-timing payload schema version (currently `1`).
       example: 1
     cacheable:
       type: boolean
@@ -371,9 +387,8 @@ KaraokeAudioAlignmentJobRequestDTO:
       type:
         - string
         - "null"
-      minLength: 2
-      maxLength: 16
-      description: Optional ISO/BCP-47 shorthand language hint for script-aware vocal romanization (e.g., "en", "zh", "yue", "ja", "ko").
+      maxLength: 24
+      description: Optional ISO/BCP-47 language hint for script-aware vocal romanization (e.g., "en", "zh", "zh-Hant-HK", "yue", "ja", "ko").
       example: "yue"
 
 KaraokeAlignmentJobStatus:
@@ -412,8 +427,8 @@ KaraokeAlignmentJobStatusDTO:
       type: string
       minLength: 1
       maxLength: 128
-      description: Unique identifier for the alignment job.
-      example: "kjob_01JXYZ9ABC1234567890"
+      description: Unique identifier for the alignment job (canonical format `kjob_<16 lowercase hex chars>`).
+      example: "kjob_0123456789abcdef"
     status:
       $ref: "#/KaraokeAlignmentJobStatus"
     stage:
@@ -423,7 +438,7 @@ KaraokeAlignmentJobStatusDTO:
         - integer
         - "null"
       format: int32
-      minimum: 250
+      minimum: 0
       description: Recommended polling delay in milliseconds while the job is queued or processing.
       example: 1500
     expiresAt:
@@ -431,7 +446,7 @@ KaraokeAlignmentJobStatusDTO:
         - string
         - "null"
       format: date-time
-      description: UTC RFC 3339 timestamp when this transient job record expires and is purged.
+      description: UTC RFC 3339 timestamp when this transient job record expires and is purged (omitted on synchronous `200 OK` cache hits).
       example: "2026-12-20T12:25:00Z"
     result:
       $ref: "#/GenerateKaraokeTimingsResponseDTO"
@@ -492,8 +507,16 @@ KaraokeCreditsWalletDTO:
       type: integer
       format: int32
       minimum: 0
-      description: Number of complimentary starter karaoke credits granted to this account (0 if none granted).
+      description: Total complimentary starter karaoke credits originally granted to this account (0 if none granted).
       example: 2
+    starterCreditsRemaining:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 0
+      description: Remaining complimentary starter karaoke credits (consumed starter-first on job reservation and restored up to `min(balance, starterCredits)` on refund). Always populated by hardened backends; optional/nullable for backwards compatibility with legacy wallet payloads (clients may derive `min(balance, max(0, starterCredits - lifetimeConsumed))` when absent).
+      example: 1
     lifetimePurchased:
       type: integer
       format: int32
@@ -517,3 +540,93 @@ KaraokeCreditsWalletDTO:
       items:
         $ref: "#/KaraokeCreditPackDTO"
       description: Server-configured consumable karaoke credit packs available for purchase.
+
+SyncKaraokeCreditPurchaseRequestDTO:
+  title: SyncKaraokeCreditPurchaseRequestDTO
+  description: Optional client hints submitted to the `syncKaraokeCreditPurchase` Firebase callable. Hints are informational only; the server always verifies purchases directly against RevenueCat for the authenticated Firebase UID.
+  type: object
+  properties:
+    transactionId:
+      type:
+        - string
+        - "null"
+      minLength: 1
+      maxLength: 256
+      description: Optional store transaction identifier hint from the client purchase callback.
+      example: "GPA.3312-4567-8901-23456"
+    productId:
+      type:
+        - string
+        - "null"
+      minLength: 1
+      maxLength: 128
+      description: Optional consumable credit pack SKU identifier hint.
+      example: "karaoke_credits_30"
+
+SyncKaraokeCreditPurchaseResponseDTO:
+  title: SyncKaraokeCreditPurchaseResponseDTO
+  description: Server-authoritative response returned by the `syncKaraokeCreditPurchase` Firebase callable after reconciling consumable purchases against RevenueCat.
+  type: object
+  required:
+    - balance
+    - starterGranted
+    - starterCreditsGranted
+    - starterCreditsRemaining
+    - lifetimePurchased
+    - lifetimeConsumed
+    - grantedCount
+    - grantedCredits
+    - newlyProcessedTransactionIds
+  properties:
+    balance:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Current available consumable karaoke credit balance after sync.
+      example: 32
+    starterGranted:
+      type: boolean
+      description: Whether complimentary starter karaoke credits have already been granted to this account.
+      example: true
+    starterCreditsGranted:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Total complimentary starter karaoke credits originally granted to this account.
+      example: 2
+    starterCreditsRemaining:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Remaining complimentary starter karaoke credits after sync.
+      example: 2
+    lifetimePurchased:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Cumulative gross consumable karaoke credits purchased by this account.
+      example: 30
+    lifetimeConsumed:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Cumulative net consumable karaoke credits consumed by completed alignment jobs.
+      example: 0
+    grantedCount:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Number of previously unprocessed consumable purchase transactions credited during this sync call.
+      example: 1
+    grantedCredits:
+      type: integer
+      format: int32
+      minimum: 0
+      description: Total consumable karaoke credits granted during this sync call.
+      example: 30
+    newlyProcessedTransactionIds:
+      type: array
+      items:
+        type: string
+        minLength: 1
+      description: Canonical store transaction identifiers newly credited during this sync call.

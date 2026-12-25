@@ -482,7 +482,7 @@ KaraokeCreditPackDTO:
 
 KaraokeCreditsWalletDTO:
   title: KaraokeCreditsWalletDTO
-  description: Server-authoritative pay-per-use consumable karaoke credit wallet snapshot (`karaokeCredits/{uid}`) paired with available purchase packs.
+  description: Server-authoritative pay-per-use unified consumable credit wallet snapshot (`karaokeCredits/{uid}`) paired with available purchase packs. Supports Karaoke Studio audio forced-alignment and, when Remote Config `enableUnifiedTranslationCredits` is enabled, credit-backed AI translations.
   type: object
   required:
     - balance
@@ -497,17 +497,17 @@ KaraokeCreditsWalletDTO:
       type: integer
       format: int32
       minimum: 0
-      description: Current available consumable karaoke credit balance.
+      description: Current available consumable credit balance.
       example: 12
     starterGranted:
       type: boolean
-      description: Whether complimentary starter karaoke credits have already been granted to this account.
+      description: Whether complimentary starter credits have already been granted to this account.
       example: true
     starterCredits:
       type: integer
       format: int32
       minimum: 0
-      description: Total complimentary starter karaoke credits originally granted to this account (0 if none granted).
+      description: Total complimentary starter credits originally granted to this account (0 if none granted).
       example: 2
     starterCreditsRemaining:
       type:
@@ -515,19 +515,19 @@ KaraokeCreditsWalletDTO:
         - "null"
       format: int32
       minimum: 0
-      description: Remaining complimentary starter karaoke credits (consumed starter-first on job reservation and restored up to `min(balance, starterCredits)` on refund). Always populated by hardened backends; optional/nullable for backwards compatibility with legacy wallet payloads (clients may derive `min(balance, max(0, starterCredits - lifetimeConsumed))` when absent).
+      description: Remaining complimentary starter credits (consumed starter-first on debit and restored up to `min(balance, starterCredits)` on refund). Always populated by hardened backends; optional/nullable for backwards compatibility with legacy wallet payloads (clients may derive `min(balance, max(0, starterCredits - lifetimeConsumed))` when absent).
       example: 1
     lifetimePurchased:
       type: integer
       format: int32
       minimum: 0
-      description: Cumulative gross consumable karaoke credits purchased by this account.
+      description: Cumulative gross consumable credits purchased by this account.
       example: 30
     lifetimeConsumed:
       type: integer
       format: int32
       minimum: 0
-      description: Cumulative net consumable karaoke credits consumed by completed alignment jobs.
+      description: Cumulative net consumable credits consumed across completed alignment jobs and (when `enableUnifiedTranslationCredits` is enabled) credit-backed AI translations.
       example: 20
     updatedAtMs:
       type: integer

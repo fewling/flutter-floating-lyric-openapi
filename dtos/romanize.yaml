@@ -1,0 +1,197 @@
+RomanizationStyle:
+  title: RomanizationStyle
+  description: Target sing-along phonetic romanization system for foreign-language lyrics (`auto` lets the server choose based on detected script, e.g., `romaji` for Japanese, `romaja` for Korean, `pinyin` for Chinese).
+  type: string
+  enum:
+    - romaji
+    - romaja
+    - pinyin
+    - auto
+
+RomanizeLineInputDTO:
+  title: RomanizeLineInputDTO
+  description: A single slot-indexed lyric line supplied for sing-along romanization.
+  type: object
+  required:
+    - slotId
+    - text
+  properties:
+    slotId:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: Deterministic slot identifier matching the translation slot-ID pattern (e.g., `slot_001`, `slot_002`) echoed 1-to-1 in `RomanizeLineOutputDTO.slotId`.
+      example: "slot_001"
+    text:
+      type: string
+      maxLength: 500
+      description: Original lyric line text without LRC timestamp prefixes.
+      example: "夜に駆ける"
+
+RomanizeLyricsRequestDTO:
+  title: RomanizeLyricsRequestDTO
+  description: Request payload for fetching or generating minimal sing-along per-line romanization backed by shared server cache.
+  type: object
+  required:
+    - trackName
+    - artistName
+    - lines
+  properties:
+    trackName:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: Song title used for proper-noun and reading disambiguation and cache metadata.
+      example: "Yoru ni Kakeru"
+    artistName:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: Song artist name used for reading disambiguation and cache metadata.
+      example: "YOASOBI"
+    albumName:
+      type:
+        - string
+        - "null"
+      maxLength: 300
+      description: Optional album name providing additional track identity context.
+      example: "THE BOOK"
+    sourceLanguage:
+      type:
+        - string
+        - "null"
+      minLength: 2
+      maxLength: 16
+      description: Optional BCP-47 or ISO-639 source language hint (e.g., `"ja"`, `"ko"`, `"zh"`, `"yue"`, or `"auto"`). Omit or pass `"auto"` for automatic script/language detection.
+      example: "ja"
+    romanizationStyle:
+      anyOf:
+        - $ref: "#/RomanizationStyle"
+        - type: "null"
+    lines:
+      type: array
+      minItems: 1
+      maxItems: 300
+      items:
+        $ref: "#/RomanizeLineInputDTO"
+      description: Ordered slot-indexed lyric lines to convert into sing-along phonetic romanization.
+    cacheable:
+      type: boolean
+      default: false
+      description: Whether the server may read/write the shared public romanization cache. Clients MUST set this to true ONLY for unmodified public catalog lyrics (e.g., `"lrclib:*"`); private, local, or edited lyrics MUST remain false.
+      example: false
+    sourceKey:
+      type:
+        - string
+        - "null"
+      maxLength: 256
+      description: Optional canonical public lyric source identifier or fingerprint used for shared cache keying (e.g., `"lrclib:12345"`).
+      example: "lrclib:12345"
+    forceRefresh:
+      type: boolean
+      default: false
+      description: When true, bypasses reading from the shared romanization cache and requests fresh generation.
+      example: false
+
+RomanizeLineOutputDTO:
+  title: RomanizeLineOutputDTO
+  description: Sing-along phonetic romanization aligned 1-to-1 with a single input lyric slot.
+  type: object
+  required:
+    - slotId
+    - romanizedText
+  properties:
+    slotId:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: Matching slot identifier echoed from `RomanizeLineInputDTO.slotId`.
+      example: "slot_001"
+    romanizedText:
+      type: string
+      maxLength: 600
+      description: Single-line sing-along phonetic romanization (e.g., Japanese Romaji, Korean Revised Romanization / Romaja, or Chinese Pinyin).
+      example: "yoru ni kakeru"
+
+RomanizeLyricsResponseDTO:
+  title: RomanizeLyricsResponseDTO
+  description: Per-line sing-along romanization response served from shared server cache or freshly generated.
+  type: object
+  required:
+    - detectedLanguage
+    - romanizationStyle
+    - lines
+    - cacheHit
+  properties:
+    detectedLanguage:
+      type: string
+      minLength: 2
+      maxLength: 16
+      description: Detected or normalized ISO-639 / BCP-47 source lyric language code (e.g., `"ja"`, `"ko"`, `"zh"`).
+      example: "ja"
+    romanizationStyle:
+      $ref: "#/RomanizationStyle"
+    lines:
+      type: array
+      items:
+        $ref: "#/RomanizeLineOutputDTO"
+      description: Slot-indexed romanized lyric lines aligned 1-to-1 with the input slots.
+    cacheHit:
+      type: boolean
+      description: True when served directly from the shared server cache without invoking a new LLM generation.
+      example: true
+    quotaRemaining:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 0
+      description: Optional remaining fair-use romanization quota for the current rate-limit window.
+      example: 19
+    modelUsed:
+      type:
+        - string
+        - "null"
+      maxLength: 120
+      description: Optional AI model or transliteration engine identifier used to generate the romanization.
+      example: "gemini-2.5-flash"
+
+RomanizeErrorCode:
+  title: RomanizeErrorCode
+  description: Machine-readable error code returned by the sing-along romanization endpoint.
+  type: string
+  enum:
+    - rate_limited
+    - unsupported_language
+    - invalid_request
+    - unauthenticated
+    - email_not_verified
+    - anonymous_not_allowed
+    - app_check_failed
+    - feature_disabled
+    - generation_failed
+    - internal_error
+
+RomanizeErrorDTO:
+  title: RomanizeErrorDTO
+  description: Structured error payload returned by the sing-along romanization endpoint.
+  type: object
+  required:
+    - code
+    - message
+  properties:
+    code:
+      $ref: "#/RomanizeErrorCode"
+    message:
+      type: string
+      minLength: 1
+      description: Safe human-readable diagnostic error message.
+      example: "Language or script is not supported for sing-along romanization."
+    retryAfterSeconds:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 0
+      description: Optional suggested retry delay in seconds when rate-limited or temporarily unavailable.
+      example: 60

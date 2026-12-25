@@ -79,6 +79,21 @@ FeatureFlag:
       minimum: 0
       description: Hourly fair-use AI translation limit for Pro accounts (defaults to 100 when absent).
       example: 100
+    isRomanizationEnabled:
+      type: boolean
+      default: false
+      description: Master kill switch for Sing-Along Romanization (`POST /v1/lyrics/romanize`; server-default false). Optional so older cached Remote Config payloads still parse.
+    enableUnifiedTranslationCredits:
+      type: boolean
+      default: false
+      description: Remote Config gate enabling unified consumable credits (`karaokeCredits/{uid}`) for AI translation beyond the free daily tier (server-default false so production behavior is unchanged until explicitly enabled). Optional so older cached Remote Config payloads still parse.
+    translationCreditCost:
+      type: integer
+      format: int32
+      default: 1
+      minimum: 1
+      description: Number of consumable credits debited from the unified credits wallet (`karaokeCredits/{uid}`) per credit-backed AI translation when `enableUnifiedTranslationCredits` is true (defaults to 1 when absent). Optional so older cached Remote Config payloads still parse.
+      example: 1
     aiTranslatorProviders:
       type: array
       items:

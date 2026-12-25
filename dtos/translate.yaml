@@ -34,6 +34,19 @@ TranslateQuotaDTO:
     window:
       $ref: "#/TranslateQuotaWindow"
 
+TranslateTier:
+  title: TranslateTier
+  description: |
+    Execution billing tier for an AI translation response:
+    - `free`: Served within the generous free daily translation tier (or shared cache).
+    - `credit`: Served using consumable credits from the unified credits wallet (`karaokeCredits/{uid}`) when Remote Config `enableUnifiedTranslationCredits` is enabled.
+    - `pro`: Legacy enum value retained strictly for backwards compatibility with `0.0.15+15` consumers; unified translation credits use `free` and `credit`.
+  type: string
+  enum:
+    - free
+    - credit
+    - pro
+
 TranslateRequestDTO:
   type: object
   required:
@@ -64,6 +77,11 @@ TranslateRequestDTO:
       default: false
       description: When true, bypasses reading from the shared translation cache on explicit re-translation.
       example: false
+    useCredit:
+      type: boolean
+      default: false
+      description: When true and Remote Config `enableUnifiedTranslationCredits` is enabled, authorizes debiting `translationCreditCost` consumable credits from the unified credits wallet (`karaokeCredits/{uid}`) for this translation (e.g., when the free daily quota is exhausted). Defaults to false so credits are never spent without explicit client opt-in.
+      example: false
 
 TranslateResponseDTO:
   type: object
@@ -83,6 +101,78 @@ TranslateResponseDTO:
       description: Actual AI model identifier used to produce the translation.
       example: "gemini-2.5-flash"
     tier:
-      $ref: "./entitlement.yaml#/EntitlementTier"
+      $ref: "#/TranslateTier"
     quota:
       $ref: "#/TranslateQuotaDTO"
+    creditConsumed:
+      type: boolean
+      description: True when consumable credits (`translationCreditCost`) were debited from the unified credits wallet (`karaokeCredits/{uid}`) for this translation; false or omitted for free daily tier or cache hits.
+      example: false
+    creditsRemaining:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 0
+      description: Optional remaining consumable credit balance in the unified credits wallet (`karaokeCredits/{uid}`) after this translation when unified translation credits are enabled.
+      example: 9
+
+TranslateErrorCode:
+  title: TranslateErrorCode
+  description: |
+    Machine-readable error code returned by AI translation endpoints and callables.
+    Reuses the standard `insufficient_credits` error code from the unified consumable
+    credits wallet (`karaokeCredits/{uid}`) when `enableUnifiedTranslationCredits` is
+    enabled and the caller lacks sufficient credits for a credit-backed translation.
+  type: string
+  enum:
+    - invalid_request
+    - unauthenticated
+    - email_not_verified
+    - app_check_failed
+    - feature_disabled
+    - quota_exceeded
+    - rate_limited
+    - insufficient_credits
+    - generation_failed
+    - internal_error
+
+TranslateErrorDTO:
+  title: TranslateErrorDTO
+  description: Structured error payload returned by AI translation endpoints and callables.
+  type: object
+  required:
+    - code
+    - message
+  properties:
+    code:
+      $ref: "#/TranslateErrorCode"
+    message:
+      type: string
+      minLength: 1
+      description: Safe human-readable diagnostic error message.
+      example: "Insufficient credits. Purchase a credit pack to continue translating."
+    retryAfterSeconds:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 0
+      description: Optional suggested retry delay in seconds when rate-limited or daily free quota is exhausted.
+      example: 3600
+    creditsRemaining:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 0
+      description: Optional current consumable credit balance when `code` is `insufficient_credits`.
+      example: 0
+    creditsRequired:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 1
+      description: Optional number of consumable credits required for the attempted translation when `code` is `insufficient_credits`.
+      example: 1

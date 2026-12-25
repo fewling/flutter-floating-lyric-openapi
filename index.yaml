@@ -9,6 +9,8 @@ tags:
     description: Declarative Visual script generation and retrieval endpoints.
   - name: LyricStudy
     description: Foreign-language lyric pronunciation reading guides and line-level cultural context notes.
+  - name: Romanization
+    description: Sing-along per-line phonetic romanization endpoints backed by shared server caching.
   - name: KaraokeTiming
     description: Word-level karaoke timing generation and retrieval endpoints.
 
@@ -212,6 +214,92 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LyricStudyErrorDTO"
+
+  /v1/lyrics/romanize:
+    post:
+      operationId: romanizeLyrics
+      tags:
+        - Romanization
+      summary: Generate or fetch sing-along phonetic romanization for lyric lines
+      description: |
+        Firebase Auth (email-verified, non-anonymous) and App Check protected endpoint
+        returning minimal, sing-along-focused 1-to-1 slot-indexed phonetic romanization
+        (Japanese Romaji, Korean Romaja / Revised Romanization, Chinese Pinyin, etc.)
+        backed by shared Firestore caching.
+
+        - When `cacheable: true` and `forceRefresh: false`, checks the shared server cache
+          first and returns immediately with `cacheHit: true` without spending LLM tokens.
+        - On cache miss, detects source script/language (when `sourceLanguage` is omitted or
+          `"auto"`), resolves `romanizationStyle`, and returns 1-to-1 slot-indexed romanized
+          lines matching the caller's `slotId` entries.
+        - Returns `400` or `422` (`unsupported_language`) when the lyric script/language is
+          not supported for romanization, `429` (`rate_limited`) when fair-use quota is
+          exceeded, and `503` (`feature_disabled`) when disabled via Remote Config
+          (`isRomanizationEnabled`).
+      security:
+        - firebaseAuth: []
+          firebaseAppCheck: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RomanizeLyricsRequestDTO"
+      responses:
+        "200":
+          description: Sing-along romanized lines served from shared cache or freshly generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RomanizeLyricsResponseDTO"
+        "400":
+          description: Invalid request payload (`invalid_request`) or unsupported source language/style (`unsupported_language`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RomanizeErrorDTO"
+        "401":
+          description: Missing or invalid Firebase ID token (`unauthenticated`), unverified email (`email_not_verified`), or failed Firebase App Check verification (`app_check_failed`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RomanizeErrorDTO"
+        "422":
+          description: Unprocessable lyric payload or unsupported language/script (`unsupported_language`, `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RomanizeErrorDTO"
+        "429":
+          description: Fair-use romanization rate limit or quota exceeded (`rate_limited`).
+          headers:
+            Retry-After:
+              description: Suggested wait time in seconds before retrying.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RomanizeErrorDTO"
+        "500":
+          description: Romanization generation or slot alignment failed (`generation_failed`, `internal_error`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RomanizeErrorDTO"
+        "503":
+          description: Romanization feature disabled by Remote Config (`feature_disabled`) or temporarily unavailable.
+          headers:
+            Retry-After:
+              description: Optional suggested wait time in seconds before retrying.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RomanizeErrorDTO"
 
   /v1/lyrics/karaoke-timing:
     post:
@@ -496,11 +584,13 @@ paths:
       operationId: getKaraokeCredits
       tags:
         - KaraokeTiming
-      summary: Fetch the caller's consumable karaoke credit wallet and available packs
+      summary: Fetch the caller's consumable credit wallet and available packs
       description: |
         Firebase Auth (email-verified, non-anonymous) and App Check protected endpoint
-        returning the caller's server-authoritative pay-per-use consumable karaoke credit
+        returning the caller's server-authoritative pay-per-use unified consumable credit
         wallet snapshot (`karaokeCredits/{uid}`) along with server-configured purchase packs.
+        Supports Karaoke Studio audio forced-alignment and, when Remote Config
+        `enableUnifiedTranslationCredits` is enabled, credit-backed AI translations.
 
         - Automatically grants complimentary starter free credits once on the first verified,
           non-anonymous user call when configured via Remote Config (`karaokeStarterFreeCredits`).
@@ -572,6 +662,8 @@ components:
       description: Firebase App Check attestation token protecting backend generation and cache access.
 
   schemas:
+    TranslateTier:
+      $ref: "./dtos/translate.yaml#/TranslateTier"
     TranslateRequestDTO:
       $ref: "./dtos/translate.yaml#/TranslateRequestDTO"
     TranslateResponseDTO:
@@ -580,6 +672,24 @@ components:
       $ref: "./dtos/translate.yaml#/TranslateQuotaWindow"
     TranslateQuotaDTO:
       $ref: "./dtos/translate.yaml#/TranslateQuotaDTO"
+    TranslateErrorCode:
+      $ref: "./dtos/translate.yaml#/TranslateErrorCode"
+    TranslateErrorDTO:
+      $ref: "./dtos/translate.yaml#/TranslateErrorDTO"
+    RomanizationStyle:
+      $ref: "./dtos/romanize.yaml#/RomanizationStyle"
+    RomanizeLineInputDTO:
+      $ref: "./dtos/romanize.yaml#/RomanizeLineInputDTO"
+    RomanizeLyricsRequestDTO:
+      $ref: "./dtos/romanize.yaml#/RomanizeLyricsRequestDTO"
+    RomanizeLineOutputDTO:
+      $ref: "./dtos/romanize.yaml#/RomanizeLineOutputDTO"
+    RomanizeLyricsResponseDTO:
+      $ref: "./dtos/romanize.yaml#/RomanizeLyricsResponseDTO"
+    RomanizeErrorCode:
+      $ref: "./dtos/romanize.yaml#/RomanizeErrorCode"
+    RomanizeErrorDTO:
+      $ref: "./dtos/romanize.yaml#/RomanizeErrorDTO"
     AILogicTranslationRequestDTO:
       $ref: "./dtos/firebase_ai_logic.yaml#/AILogicTranslationRequestDTO"
     AILogicTranslationResponseDTO:

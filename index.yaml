@@ -264,6 +264,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RomanizeErrorDTO"
+        "403":
+          description: Anonymous account rejected (`anonymous_not_allowed`) or email not verified (`email_not_verified`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RomanizeErrorDTO"
         "422":
           description: Unprocessable lyric payload or unsupported language/script (`unsupported_language`, `invalid_request`).
           content:

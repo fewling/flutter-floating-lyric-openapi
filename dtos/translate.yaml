@@ -129,6 +129,7 @@ TranslateErrorCode:
     - invalid_request
     - unauthenticated
     - email_not_verified
+    - anonymous_not_allowed
     - app_check_failed
     - feature_disabled
     - quota_exceeded
